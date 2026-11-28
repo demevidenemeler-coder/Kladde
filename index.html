@@ -206,10 +206,6 @@ textarea.field.body{min-height:42vh;resize:none;font-family:var(--read);font-siz
 .switch[aria-checked="true"] i::after{transform:translateX(18px)}
 .streak{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
 .streak h3{margin:0 0 4px;font-size:16px}
-.streak .hist{margin:12px 0 4px;padding-top:10px;border-top:1px solid var(--line)}
-.streak .hist h3{font-size:14px;color:var(--muted)}
-.streak .hist .stat:first-of-type{border-top:0}
-.streak details summary{padding:8px 0;color:var(--ink);font-weight:600;cursor:pointer}
 .badge{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--red-weak);color:var(--red)}
 .counter[data-tone="mile"]{border-color:var(--red);border-width:1.5px}
 .counter[data-tone="mile"] .num b{color:var(--red)}
@@ -387,6 +383,22 @@ html[data-view="tiles"] .contract .num.money b{font-size:calc(22px * var(--fs))}
 html[data-view="tiles"] .dream .dday{width:auto;display:flex;align-items:baseline;gap:7px;border:0;padding:0;margin-bottom:6px;text-align:left}
 html[data-view="tiles"] .dream .dday b{font-size:22px}
 html[data-view="tiles"] .dream .dday span{margin:0}
+
+/* ===== Mehrfachauswahl ===== */
+.item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#selbar{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);padding:0 8px env(safe-area-inset-bottom,0px)}
+#selbar .in{max-width:620px;margin:0 auto;height:66px;display:flex;align-items:center;gap:6px}
+#selbar button{height:46px;border-radius:12px;padding:0 12px;font-weight:700;font-size:15px;background:var(--bg);display:flex;align-items:center;gap:6px;white-space:nowrap}
+#selbar button[hidden]{display:none}
+#selbar button svg{width:20px;height:20px}
+#selbar .cnt{flex:1;font-weight:700;font-size:16px;padding:0 6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#selbar .del{background:var(--red);color:#fff}
+body.selmode .fab{display:none!important}
+body.selmode #main .item[data-id]{position:relative}
+body.selmode #main .item[data-id]::before{content:"";position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;border:2px solid var(--muted);background:var(--card);z-index:2;display:grid;place-items:center;font-size:14px;font-weight:800;line-height:1}
+body.selmode #main .item[data-id] h3{padding-right:28px}
+#main .item.sel{outline:3px solid var(--ink);outline-offset:-3px}
+body.selmode #main .item.sel::before{content:"✓";background:var(--ink);border-color:var(--ink);color:var(--card)}
 </style>
 </head>
 <body>
@@ -418,7 +430,7 @@ html[data-view="tiles"] .dream .dday span{margin:0}
 
 <script>
 (function(){
-const VERSION='15';
+const VERSION='13';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -756,7 +768,7 @@ function drawNav(){
   const nav=$('#nav');nav.style.setProperty('--n',tabs.length);
   nav.innerHTML=tabs.map(t=>`<button class="tab" role="tab" data-tab="${t.id}" aria-selected="${t.id===tab}" aria-label="${t.title}">${svg(t.icon)}<span>${t.id==='settings'&&tabs.length>4?'Optionen':t.title}</span></button>`).join('');
 }
-function go(t){tab=t;q='';colorFilter=null;tagFilter=null;$('#q').value='';try{localStorage.setItem(LST,tab)}catch(e){}render();window.scrollTo(0,0)}
+function go(t){exitSel();tab=t;q='';colorFilter=null;tagFilter=null;$('#q').value='';try{localStorage.setItem(LST,tab)}catch(e){}render();window.scrollTo(0,0)}
 $('#nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)};
 
 /* ---------- Rendern ---------- */
@@ -782,6 +794,7 @@ function render(){
   openSwipe=null;
   ({notes:renderNotes,counters:renderCounters,dreams:renderDreams,contracts:renderContracts,settings:renderSettings})[tab]();
   if(sec&&q)renderOthers();
+  markSel();
 }
 function snippet(i){
   const ql=q.toLowerCase();
@@ -1131,11 +1144,9 @@ async function doExport(){
 
 /* ---------- Kalender-Datei (.ics) ---------- */
 const CAL_ICON='<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>';
-const icsEsc=t=>String(t??'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+const icsEsc=t=>String(t??'').replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
 const icsD=p=>String(p.y).padStart(4,'0')+String(p.m).padStart(2,'0')+String(p.d).padStart(2,'0');
-/* Zeilen höchstens 75 Byte lang (RFC 5545). Umbrochen wird nur zwischen ganzen Zeichen, sonst zerbrechen Umlaute und Emoji. */
-const utf8Len=c=>{const n=c.codePointAt(0);return n<0x80?1:n<0x800?2:n<0x10000?3:4};
-function icsFold(line){const out=[];let cur='',n=0;for(const ch of line){const b=utf8Len(ch);if(n+b>75){out.push(cur);cur=' ';n=1}cur+=ch;n+=b}out.push(cur);return out.join('\r\n')}
+function icsFold(line){const out=[];let t=line;while(t.length>60){out.push(t.slice(0,60));t=' '+t.slice(60)}out.push(t);return out.join('\r\n')}
 function buildIcs(evts){
   const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
   const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Kladde//DE','CALSCALE:GREGORIAN'];
@@ -1522,7 +1533,6 @@ function streakBox(){
     <div class="stat"><span>Aktuell</span><span>${d} ${T(d)}</span></div>
     <div class="stat"><span>Rekord</span><span>${best} ${T(best)}</span></div>
     <div class="stat"><span>Neu gestartet</span><span>${draft.restarts||0} Mal</span></div>
-    ${historyBox()}
     <button class="btn secondary" id="restart">Neu starten ab heute</button>
     <div class="hint">Zum Beispiel nach einem Rückfall. Die bisherige Serie zählt weiter für den Rekord.</div></div>`;
   $('#restart').onclick=async()=>{
@@ -1533,17 +1543,6 @@ function streakBox(){
     it.date=today();touch(clean(it));shutEditor();render();
     toast('Neu gestartet. Rekord: '+best+' '+T(best));
   };
-}
-/* Frühere Serien: wird bei „Neu starten“ gespeichert (von, bis, Tage). Neueste zuerst, ab 5 Einträgen aufklappbar. */
-function historyBox(){
-  const h=(draft.history||[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.from)&&/^\d{4}-\d{2}-\d{2}$/.test(x.to)).slice().reverse();
-  if(!h.length)return'';
-  const row=x=>{const n=Math.max(0,+x.days||0);return`<div class="stat"><span>${fmtShort(P(x.from))} – ${fmtShort(P(x.to))}</span><span>${n} ${T(n)}</span></div>`};
-  const avg=Math.round(h.reduce((a,x)=>a+Math.max(0,+x.days||0),0)/h.length);
-  return `<div class="hist"><h3>Bisherige Serien</h3>
-    ${h.length>1?`<div class="stat"><span>Durchschnitt</span><span>${avg} ${T(avg)}</span></div>`:''}
-    ${h.slice(0,5).map(row).join('')}
-    ${h.length>5?`<details><summary>${h.length-5} ältere anzeigen</summary>${h.slice(5).map(row).join('')}</details>`:''}</div>`;
 }
 function cpv(){$('#pv').innerHTML='<li>'+counterCard({...draft,title:draft.title||'Ohne Namen'})+'</li>';streakBox();calBox()}
 
@@ -1668,6 +1667,8 @@ $('#top').onclick=e=>{
   const b=e.target.closest('[data-id]');if(b)openById(b.dataset.id);
 };
 $('#main').onclick=e=>{
+  if(lpFired){lpFired=false;return}
+  if(sel){const b=e.target.closest('.item[data-id]');if(b&&!b.closest('.pv')&&!b.closest('.xres'))toggleSel(b.dataset.id);return}
   if(swipeJustEnded){swipeJustEnded=false;return}
   const del=e.target.closest('[data-del]');
   if(del){softDelete(del.dataset.del);openSwipe=null;return}
@@ -1680,7 +1681,73 @@ $('#main').onclick=e=>{
   if(c){const n=items[c.dataset.note];const x=n&&(n.checklist||[]).find(y=>y.id===c.dataset.check);if(x){x.done=!x.done;touch(n);render()}return}
   const b=e.target.closest('.item[data-id]');if(b&&!b.closest('.pv'))openById(b.dataset.id);
 };
-$('#main').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.item[data-id]')){e.preventDefault();openById(e.target.dataset.id)}};
+$('#main').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.item[data-id]')){e.preventDefault();if(sel)toggleSel(e.target.dataset.id);else openById(e.target.dataset.id)}};
+
+/* ---------- Mehrfachauswahl (gedrückt halten) ---------- */
+let sel=null,lp=null,lpFired=false,selBar=null;
+const SEL_X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const SEL_PAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.6-2-.5-1.2.2-2.5 1.6-2.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/></svg>';
+const SEL_PLURAL=n=>n+(n===1?' Eintrag':' Einträge');
+const visIds=()=>[...document.querySelectorAll('#main .item[data-id]')].filter(e=>!e.closest('.pv')&&!e.closest('.xres')).map(e=>e.dataset.id);
+const canColor=()=>tab==='notes'||tab==='counters';
+function drawSelBar(){
+  if(!sel){if(selBar){selBar.remove();selBar=null}document.body.classList.remove('selmode');return}
+  document.body.classList.add('selmode');
+  if(!selBar){
+    selBar=document.createElement('div');selBar.id='selbar';
+    selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}</button><span class="cnt" aria-live="polite"></span><button data-sa="all">Alle</button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="del" class="del">Löschen</button></div>`;
+    selBar.onclick=e=>{const b=e.target.closest('[data-sa]');if(!b)return;const a=b.dataset.sa;
+      if(a==='x')exitSel();
+      else if(a==='all'){const v=visIds();if(sel.size===v.length)exitSel();else{sel=new Set(v);markSel()}}
+      else if(a==='col')colorSel();
+      else if(a==='del')delSel()};
+    document.body.appendChild(selBar);
+  }
+  {const c=selBar.querySelector('.cnt');c.textContent=sel.size;c.setAttribute('aria-label',sel.size+' ausgewählt')}
+  selBar.querySelector('[data-sa="col"]').hidden=!canColor();
+}
+function markSel(){
+  if(sel){const v=new Set(visIds());sel=new Set([...sel].filter(id=>v.has(id)));if(!sel.size)sel=null}
+  document.querySelectorAll('#main .item[data-id]').forEach(e=>{const on=!!sel&&sel.has(e.dataset.id)&&!e.closest('.pv');e.classList.toggle('sel',on)});
+  drawSelBar();
+}
+function enterSel(id){sel=new Set([id]);closeSwipe();try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}markSel()}
+function exitSel(){sel=null;markSel()}
+function toggleSel(id){if(!sel)return;if(sel.has(id))sel.delete(id);else sel.add(id);if(!sel.size)sel=null;markSel()}
+function delSel(){
+  const ids=[...sel].filter(id=>items[id]&&!items[id].deletedAt);if(!ids.length)return;
+  const now=Date.now();ids.forEach(id=>{items[id].deletedAt=now;items[id].updatedAt=now});
+  save();sel=null;render();
+  toast(SEL_PLURAL(ids.length)+' gelöscht','Rückgängig',()=>{ids.forEach(id=>{if(items[id]){delete items[id].deletedAt;items[id].updatedAt=Date.now()}});save();render()});
+}
+function colorSel(){
+  const ids=[...sel].filter(id=>items[id]);if(!ids.length)return;
+  const d=document.createElement('div');d.className='dlg';
+  d.innerHTML=`<div class="box" role="dialog" aria-modal="true"><h3>Farbe für ${SEL_PLURAL(ids.length)}</h3><div class="picker" style="margin-top:16px">${COLORS.map(c=>`<button class="pick" data-col="${c[0]}" style="--c:var(--col-${c[0]})" aria-label="${c[1]}"></button>`).join('')}<button class="pick none" data-col="" aria-label="Keine Farbe">${SEL_X}</button></div><div class="acts" style="grid-template-columns:1fr"><button class="no">Abbrechen</button></div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('.pick.none svg').style.opacity=1;
+  d.querySelector('.no').onclick=()=>d.remove();
+  d.onclick=e=>{
+    if(e.target===d){d.remove();return}
+    const b=e.target.closest('[data-col]');if(!b)return;
+    const c=b.dataset.col,old=ids.map(id=>[id,items[id].color]);
+    const now=Date.now();ids.forEach(id=>{if(c)items[id].color=c;else delete items[id].color;items[id].updatedAt=now});
+    d.remove();save();sel=null;render();
+    toast('Farbe geändert','Rückgängig',()=>{old.forEach(([id,o])=>{if(!items[id])return;if(o)items[id].color=o;else delete items[id].color;items[id].updatedAt=Date.now()});save();render()});
+  };
+}
+$('#main').addEventListener('pointerdown',e=>{
+  lpFired=false;if(lp)clearTimeout(lp.t);lp=null;
+  if(e.button>0||sel)return;
+  const el=e.target.closest('.item[data-id]');
+  if(!el||el.closest('.pv')||el.closest('.xres'))return;
+  const id=el.dataset.id;
+  lp={x:e.clientX,y:e.clientY,pid:e.pointerId,t:setTimeout(()=>{lp=null;sw=null;lpFired=true;enterSel(id)},480)};
+});
+document.addEventListener('pointermove',e=>{if(lp&&e.pointerId===lp.pid&&(Math.abs(e.clientX-lp.x)>8||Math.abs(e.clientY-lp.y)>8)){clearTimeout(lp.t);lp=null}});
+['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,e=>{if(lp&&e.pointerId===lp.pid){clearTimeout(lp.t);lp=null}}));
+$('#main').addEventListener('contextmenu',e=>{if(e.target.closest('.item[data-id]'))e.preventDefault()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sel&&!document.querySelector('.dlg'))exitSel()});
 
 /* Wischen zum Löschen */
 const OPEN_X=-96;
@@ -1693,7 +1760,7 @@ function setX(el,x,anim){
 function closeSwipe(){if(openSwipe){setX(openSwipe,0,true);openSwipe=null}}
 $('#main').addEventListener('pointerdown',e=>{
   const el=e.target.closest('.swipe>.item');
-  if(!el||e.button>0)return;
+  if(!el||e.button>0||sel)return;
   if(openSwipe&&openSwipe!==el)closeSwipe();
   sw={el,x0:e.clientX,y0:e.clientY,base:el===openSwipe?OPEN_X:0,dx:0,mode:null,id:e.pointerId};
 });
