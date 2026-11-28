@@ -170,7 +170,8 @@ test.describe('Maus', () => {
     await grab(page, 'n1');
     const row = await page.locator('#folders').boundingBox();
     await page.mouse.move(row.x + row.width - 12, row.y + row.height / 2, { steps: 5 });
-    await expect(chip(page, 'f11')).toBeInViewport({ ratio: 1 });
+    // Der ganze Weg dauert schon ohne Last knapp 5 Sekunden.
+    await expect(chip(page, 'f11')).toBeInViewport({ ratio: 1, timeout: 15000 });
     await dragTo(page, chip(page, 'f11'));
     await page.mouse.up();
     expect(await folderIds(page, 'n1')).toEqual(['f11']);
