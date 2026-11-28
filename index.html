@@ -206,6 +206,10 @@ textarea.field.body{min-height:42vh;resize:none;font-family:var(--read);font-siz
 .switch[aria-checked="true"] i::after{transform:translateX(18px)}
 .streak{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
 .streak h3{margin:0 0 4px;font-size:16px}
+.streak .hist{margin:12px 0 4px;padding-top:10px;border-top:1px solid var(--line)}
+.streak .hist h3{font-size:14px;color:var(--muted)}
+.streak .hist .stat:first-of-type{border-top:0}
+.streak details summary{padding:8px 0;color:var(--ink);font-weight:600;cursor:pointer}
 .badge{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--red-weak);color:var(--red)}
 .counter[data-tone="mile"]{border-color:var(--red);border-width:1.5px}
 .counter[data-tone="mile"] .num b{color:var(--red)}
@@ -388,17 +392,57 @@ html[data-view="tiles"] .dream .dday span{margin:0}
 .item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #selbar{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);padding:0 8px env(safe-area-inset-bottom,0px)}
 #selbar .in{max-width:620px;margin:0 auto;height:66px;display:flex;align-items:center;gap:6px}
-#selbar button{height:46px;border-radius:12px;padding:0 12px;font-weight:700;font-size:15px;background:var(--bg);display:flex;align-items:center;gap:6px;white-space:nowrap}
+#selbar button{flex:none;height:52px;min-width:52px;border-radius:12px;padding:0 6px;font-weight:700;font-size:12px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
+#selbar [data-sa="x"]{min-width:44px}
 #selbar button[hidden]{display:none}
 #selbar button svg{width:20px;height:20px}
 #selbar .cnt{flex:1;font-weight:700;font-size:16px;padding:0 6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #selbar .del{background:var(--red);color:#fff}
 body.selmode .fab{display:none!important}
 body.selmode #main .item[data-id]{position:relative}
-body.selmode #main .item[data-id]::before{content:"";position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;border:2px solid var(--muted);background:var(--card);z-index:2;display:grid;place-items:center;font-size:14px;font-weight:800;line-height:1}
-body.selmode #main .item[data-id] h3{padding-right:28px}
+/* Der Kreis sitzt in der Ecke und braucht keinen Platz: Sonst brechen Titel um und die gehaltene Karte springt weg. */
+body.selmode #main .item[data-id]::before{content:"";position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:2px solid var(--muted);background:var(--card);z-index:2;display:grid;place-items:center;font-size:14px;font-weight:800;line-height:1}
 #main .item.sel{outline:3px solid var(--ink);outline-offset:-3px}
 body.selmode #main .item.sel::before{content:"✓";background:var(--ink);border-color:var(--ink);color:var(--card)}
+
+/* ===== Ordner ===== */
+.folders{display:flex;gap:8px;align-items:center;padding:12px 2px 2px;overflow-x:auto;scrollbar-width:none}
+.folders::-webkit-scrollbar{display:none}
+.fchip{flex:none;display:flex;align-items:center;gap:6px;height:38px;padding:0 13px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:15px;font-weight:600;max-width:220px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fchip small{font-size:13px;font-weight:400;color:var(--muted)}
+.fchip svg{flex:none;width:18px;height:18px;color:var(--c,var(--muted))}
+.fchip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.fchip[aria-pressed="true"] small,.fchip[aria-pressed="true"] svg{color:inherit}
+.fchip.icon{padding:0 10px}
+.fchip.icon svg{color:var(--ink)}
+.fchip.add{border-style:dashed;border-color:var(--muted);color:var(--ink)}
+.fchip.add svg{color:var(--ink)}
+.ftag{display:flex;align-items:center;gap:5px;margin-top:8px;font-size:13px;color:var(--muted);min-width:0}
+.ftag svg{flex:none;width:15px;height:15px;color:var(--c,var(--muted))}
+.ftag span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-view="tiles"] .item:not(.counter):not(.contract):not(.dream) .ftag{order:3}
+.fopick{display:flex;align-items:center;gap:10px;text-align:left}
+.fopick svg{flex:none;width:20px;height:20px;color:var(--c,var(--muted))}
+.fopick span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlg .modes{margin-top:14px;max-height:50vh;overflow-y:auto}
+.dlg .mode strong{overflow-wrap:anywhere}
+.dlg .mode svg{flex:none;width:20px;height:20px;color:var(--c,var(--muted))}
+.dlg .err{color:var(--red);min-height:20px}
+
+/* ===== Ziehen in Ordner ===== */
+.folders.float{position:fixed;top:0;left:0;right:0;z-index:15;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 8px 20px rgba(0,0,0,.18);padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,calc(50% - 294px)) 12px}
+body.dragging{cursor:grabbing;-webkit-user-select:none;user-select:none}
+body.dragging #main .item.sel{opacity:.45}
+body.dragging .fchip[data-folder],body.dragging .fchip.add{border-color:var(--ink)}
+body.dragging .fchip[data-fedit]{opacity:.35}
+body.dragging .fchip.over{background:var(--ink-weak);color:var(--text);outline:3px solid var(--ink);outline-offset:-2px}
+body.dragging .fchip.over small{color:var(--muted)}
+body.dragging .fchip.over svg{color:var(--ink)}
+#ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;display:flex;align-items:center;gap:8px;max-width:min(280px,80vw);padding:11px 15px;border-radius:14px;background:var(--text);color:var(--bg);font-weight:700;font-size:15px;box-shadow:0 10px 26px rgba(0,0,0,.3)}
+#ghost svg{flex:none;width:18px;height:18px}
+#ghost span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ghost.hit{background:var(--ink);color:var(--card)}
 </style>
 </head>
 <body>
@@ -407,6 +451,7 @@ body.selmode #main .item.sel::before{content:"✓";background:var(--ink);border-
   <div class="sub" id="sub"></div>
   <div id="tools">
     <div class="srow"><label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Suchen" autocomplete="off" aria-label="Suchen"></label><button class="vt" id="vt" type="button"></button></div>
+    <div id="fwrap"><div class="folders" id="folders" role="group" aria-label="Ordner"></div></div>
     <div class="colors" id="colors"></div>
   </div>
   <div id="top"></div>
@@ -430,7 +475,7 @@ body.selmode #main .item.sel::before{content:"✓";background:var(--ink);border-
 
 <script>
 (function(){
-const VERSION='13';
+const VERSION='18';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -445,8 +490,9 @@ const SECTIONS=[
   {id:'contracts',kind:'contract',title:'Verträge',one:'Vertrag',many:'Verträge',fab:'Neuer Vertrag',icon:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'},
 ];
 const SETTINGS_TAB={id:'settings',title:'Einstellungen',icon:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
-const KIND_ONE={note:'Notiz',counter:'Zähler',dream:'Traum',contract:'Vertrag'};
+const KIND_ONE={note:'Notiz',counter:'Zähler',dream:'Traum',contract:'Vertrag',folder:'Ordner'};
 const secById=id=>SECTIONS.find(s=>s.id===id);
+const secOfKind=k=>SECTIONS.find(s=>s.kind===k);
 
 /* ---------- Einstellungen ---------- */
 const DEFAULTS={theme:'auto',fontSize:'m',previewLines:2,sections:{notes:true,counters:true,dreams:true,contracts:true},startTab:'last',showToday:true,trashDays:30,backupDays:7,backupVia:'share',backupEncrypt:false,view:'tiles'};
@@ -468,7 +514,7 @@ applySettings();
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applySettings)}catch(e){}
 
 /* ---------- Daten ---------- */
-let items={}, tab='notes', q='', tagFilter=null, colorFilter=null, draft=null, orig='', isNew=false;
+let items={}, tab='notes', q='', tagFilter=null, colorFilter=null, folderFilter=null, draft=null, orig='', isNew=false;
 /* Hauptspeicher: IndexedDB. Spiegel in localStorage (solange klein genug) als Rückfall. */
 let ready=false, savedAt=0, idbBroken=false, writeChain=Promise.resolve();
 const MIRROR_MAX=3500000;
@@ -495,6 +541,23 @@ function normalize(){
   }
   const cut=Date.now()-(+S.trashDays||30)*864e5;
   for(const id in items){if(items[id].deletedAt&&items[id].deletedAt<cut){delete items[id];changed=true}}
+  return fixFolders()||changed;
+}
+/* Ordner aufräumen: ungültige Angaben berichtigen, Verweise auf nicht vorhandene Ordner entfernen. Einträge selbst bleiben immer erhalten. */
+function fixFolders(){
+  let changed=false;
+  for(const id in items){
+    const f=items[id];if(f.kind!=='folder')continue;
+    const name=cleanName(f.name);
+    if(!secById(f.sec)||!name){delete items[id];changed=true;continue}
+    if(name!==f.name){f.name=name;changed=true}
+    if(f.color&&!COLOR_IDS.includes(f.color)){delete f.color;changed=true}
+  }
+  for(const i of Object.values(items)){
+    if(i.folderId==null)continue;
+    const f=items[i.folderId],sc=secOfKind(i.kind);
+    if(!f||f.kind!=='folder'||!sc||f.sec!==sc.id){delete i.folderId;changed=true}
+  }
   return changed;
 }
 function pickTab(){
@@ -721,15 +784,29 @@ function contractInfo(c){
 }
 
 /* ---------- Abfragen ---------- */
-const live=()=>Object.values(items).filter(i=>!i.deletedAt);
+/* Ordner sind keine Einträge: Sie zählen nirgends mit und erscheinen nicht im Papierkorb. */
+const live=()=>Object.values(items).filter(i=>!i.deletedAt&&i.kind!=='folder');
 const ofKind=k=>live().filter(i=>i.kind===k);
-const trashed=()=>Object.values(items).filter(i=>i.deletedAt).sort((a,b)=>b.deletedAt-a.deletedAt);
+const trashed=()=>Object.values(items).filter(i=>i.deletedAt&&i.kind!=='folder').sort((a,b)=>b.deletedAt-a.deletedAt);
 const hay=i=>[i.title,i.body,i.note,i.text,i.provider,i.number,(i.tags||[]).join(' '),(i.symbols||[]).join(' '),(i.checklist||[]).map(x=>x.text).join(' ')].join(' ').toLowerCase();
 const hit=i=>!q||hay(i).includes(q.toLowerCase());
 const same=(a,b)=>a&&b&&a.toLowerCase()===b.toLowerCase();
 function uniq(list){const m=new Map();list.forEach(t=>m.set(t.toLowerCase(),t));return[...m.values()]}
-const noteTags=()=>uniq(ofKind('note').flatMap(n=>n.tags||[])).sort((a,b)=>a.localeCompare(b,'de'));
-function symbolCounts(){const m=new Map();ofKind('dream').forEach(d=>(d.symbols||[]).forEach(s=>{const k=s.toLowerCase();const e=m.get(k)||{name:s,n:0};e.n++;m.set(k,e)}));return[...m.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name,'de'))}
+const noteTags=(list=ofKind('note'))=>uniq(list.flatMap(n=>n.tags||[])).sort((a,b)=>a.localeCompare(b,'de'));
+function symbolCounts(list=ofKind('dream')){const m=new Map();list.forEach(d=>(d.symbols||[]).forEach(s=>{const k=s.toLowerCase();const e=m.get(k)||{name:s,n:0};e.n++;m.set(k,e)}));return[...m.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name,'de'))}
+/* Ordner: gelten pro Bereich (sec), eine Ebene. Einträge verweisen mit folderId darauf.
+   folderAt merkt sich, wann verschoben wurde. Verschieben ändert updatedAt nicht, damit Datum und Reihenfolge der Einträge bleiben.
+   Ein gelöschter Ordner bleibt bis zum Ablauf der Papierkorb-Frist als Merker (deletedAt) stehen, sonst brächte eine alte Sicherung ihn zurück. */
+const FOLDER_NAME_MAX=40;
+const cleanName=v=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,FOLDER_NAME_MAX).trim():'';
+const isFolder=f=>!!f&&f.kind==='folder'&&!f.deletedAt;
+const foldersOf=sec=>Object.values(items).filter(f=>isFolder(f)&&f.sec===sec).sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true}));
+function folderOf(i){const f=i.folderId!=null?items[i.folderId]:null,sc=secOfKind(i.kind);return isFolder(f)&&sc&&f.sec===sc.id?f:null}
+/* Gewählter Ordner. Beim Suchen gilt er nicht, denn die Suche geht immer über alles. */
+function activeFolder(){if(q||!folderFilter)return null;const f=items[folderFilter];return isFolder(f)&&f.sec===tab?f:null}
+function inFolder(list){const a=activeFolder();return a?list.filter(i=>i.folderId===a.id):list}
+function setFolder(i,id){if(id)i.folderId=id;else delete i.folderId;i.folderAt=Date.now()}
+const inActive=()=>{const a=activeFolder();return a?{folderId:a.id,folderAt:Date.now()}:{}};
 function lastBackup(){try{return+localStorage.getItem(LSB)||0}catch(e){return 0}}
 const daysSince=ts=>Math.floor((Date.now()-ts)/864e5);
 function touch(it){it.updatedAt=Date.now();items[it.id]=it;save()}
@@ -768,11 +845,12 @@ function drawNav(){
   const nav=$('#nav');nav.style.setProperty('--n',tabs.length);
   nav.innerHTML=tabs.map(t=>`<button class="tab" role="tab" data-tab="${t.id}" aria-selected="${t.id===tab}" aria-label="${t.title}">${svg(t.icon)}<span>${t.id==='settings'&&tabs.length>4?'Optionen':t.title}</span></button>`).join('');
 }
-function go(t){exitSel();tab=t;q='';colorFilter=null;tagFilter=null;$('#q').value='';try{localStorage.setItem(LST,tab)}catch(e){}render();window.scrollTo(0,0)}
+function go(t){exitSel();tab=t;q='';folderFilter=null;colorFilter=null;tagFilter=null;$('#q').value='';try{localStorage.setItem(LST,tab)}catch(e){}render();window.scrollTo(0,0)}
 $('#nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)};
 
 /* ---------- Rendern ---------- */
 function render(){
+  endDrag(false);
   if(tab!=='settings'&&!enabled().some(s=>s.id===tab))tab=(enabled()[0]||SETTINGS_TAB).id;
   drawNav();
   const sec=secById(tab);
@@ -782,6 +860,7 @@ function render(){
   $('#tools').hidden=!sec;$('#fab').hidden=!sec;
   if(sec){$('#fabl').textContent=sec.fab;$('#q').placeholder='In allen Bereichen suchen'}
   drawVT();
+  drawFolders();
   drawFilters();
   let top='';
   if(sec&&!q){
@@ -827,18 +906,161 @@ function drawVT(){
   b.title=tiles?'Als Liste anzeigen':'Als Kacheln anzeigen';
 }
 $('#vt').onclick=()=>{S.view=S.view==='list'?'tiles':'list';saveSettings();applySettings();render()};
+const FOLDER=svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',2.2);
+const DOTS='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/></svg>';
+const PLUS=svg('<path d="M12 5v14M5 12h14"/>',2.6);
+const folderVar=f=>f?` style="--c:var(--${COLOR_IDS.includes(f.color)?'col-'+f.color:'muted'})"`:'';
+function folderTag(i){
+  if(activeFolder())return '';
+  const f=folderOf(i);
+  return f?`<div class="ftag"${folderVar(f)}>${FOLDER}<span>${esc(f.name)}</span></div>`:'';
+}
+function drawFolders(){
+  const w=$('#folders'),sec=secById(tab);
+  if(folderFilter&&!(isFolder(items[folderFilter])&&items[folderFilter].sec===tab))folderFilter=null;
+  if(!sec||q){w.hidden=true;return}
+  w.hidden=false;
+  const list=foldersOf(sec.id),pool=ofKind(sec.kind);
+  w.innerHTML=`<button class="fchip" data-folder="" aria-pressed="${!folderFilter}"><span>Alle ${sec.many}</span></button>`
+    +list.map(f=>{
+      const on=f.id===folderFilter,n=pool.filter(i=>i.folderId===f.id).length;
+      return `<button class="fchip" data-folder="${esc(f.id)}"${folderVar(f)} aria-pressed="${on}" aria-label="Ordner ${esc(f.name)}, ${n} ${n===1?sec.one:sec.many}">${FOLDER}<span>${esc(f.name)}</span><small>${n}</small></button>`
+        +(on?`<button class="fchip icon" data-fedit="${esc(f.id)}" aria-label="Ordner ${esc(f.name)} bearbeiten">${DOTS}</button>`:'');
+    }).join('')
+    +`<button class="fchip add${list.length?' icon':''}" data-fnew aria-label="Neuer Ordner">${PLUS}${list.length?'':'<span>Ordner</span>'}</button>`;
+}
+
+/* Gewählten Ordner in der Zeile sichtbar machen */
+function showChip(){
+  const w=$('#folders'),on=w.querySelector('[aria-pressed="true"]');if(!on)return;
+  const next=on.nextElementSibling,end=next&&next.matches('[data-fedit]')?next:on;
+  const a=on.getBoundingClientRect(),z=end.getBoundingClientRect(),c=w.getBoundingClientRect();
+  if(a.left<c.left||z.right>c.right)w.scrollLeft+=a.left-c.left-16;
+}
+/* Name und Farbe abfragen. Rückgabe: {name,color}, 'delete' oder null */
+function askFolder(sec,f){return new Promise(r=>{
+  let color=f&&f.color||'';
+  const d=document.createElement('div');d.className='dlg';
+  d.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="${f?'Ordner bearbeiten':'Neuer Ordner'}"><h3>${f?'Ordner bearbeiten':'Neuer Ordner'}</h3>
+    <input class="field" id="fn" maxlength="${FOLDER_NAME_MAX}" placeholder="Name, z. B. Arbeit" aria-label="Name des Ordners" autocomplete="off" enterkeyhint="done" value="${esc(f?f.name:'')}">
+    <div class="hint err" id="fne" role="alert"></div>
+    <div class="picker" role="radiogroup" aria-label="Farbe"><button class="pick none" role="radio" data-col="" aria-label="Keine Farbe">${TICK}</button>${COLORS.map(([c,n])=>`<button class="pick" role="radio" data-col="${c}" style="--c:var(--col-${c})" aria-label="${n}">${TICK}</button>`).join('')}</div>
+    <div class="acts"><button class="no">Abbrechen</button><button class="yes">${f?'Speichern':'Anlegen'}</button></div>
+    ${f?'<button class="btn danger" data-fdel>Ordner löschen</button>':''}</div>`;
+  document.body.appendChild(d);
+  const inp=d.querySelector('#fn'),er=d.querySelector('#fne');
+  const done=v=>{d.remove();r(v)};
+  const mark=()=>d.querySelectorAll('.pick').forEach(b=>b.setAttribute('aria-checked',b.dataset.col===color));
+  const ok=()=>{
+    const name=cleanName(inp.value);
+    if(!name){er.textContent='Bitte gib einen Namen ein.';inp.focus();return}
+    if(foldersOf(sec).some(x=>same(x.name,name)&&!(f&&x.id===f.id))){er.textContent='Diesen Ordner gibt es hier schon.';inp.focus();return}
+    done({name,color});
+  };
+  mark();
+  inp.oninput=()=>{er.textContent=''};
+  d.onclick=e=>{
+    if(e.target===d||e.target.closest('.no')){done(null);return}
+    const p=e.target.closest('.pick');
+    if(p){color=p.dataset.col;mark()}
+    else if(e.target.closest('.yes'))ok();
+    else if(e.target.closest('[data-fdel]'))done('delete');
+  };
+  d.onkeydown=e=>{
+    if(e.key==='Enter'&&e.target===inp){e.preventDefault();ok()}
+    else if(e.key==='Escape'){e.stopPropagation();done(null)}
+  };
+  if(f)d.querySelector('.no').focus();else inp.focus();
+})}
+async function newFolder(sec){
+  const v=await askFolder(sec,null);if(!v)return null;
+  const f={id:newId('f'),kind:'folder',sec,name:v.name,...(v.color?{color:v.color}:{})};
+  touch(f);return f;
+}
+async function editFolder(id){
+  const f=items[id];if(!isFolder(f))return;
+  const v=await askFolder(f.sec,f);
+  const cur=items[id];if(!v||!isFolder(cur))return;
+  if(v==='delete'){deleteFolder(id);return}
+  if(v.name===cur.name&&v.color===(cur.color||''))return;
+  cur.name=v.name;if(v.color)cur.color=v.color;else delete cur.color;
+  touch(cur);render();toast('Ordner gespeichert');
+}
+async function deleteFolder(id){
+  const f=items[id],sec=f&&secById(f.sec);if(!isFolder(f)||!sec)return;
+  const n=ofKind(sec.kind).filter(i=>i.folderId===id).length;
+  const text=n?`${n===1?'1 Eintrag darin bleibt':n+' Einträge darin bleiben'} erhalten. Du findest ${n===1?'ihn':'sie'} unter „Alle ${sec.many}“.`:'Der Ordner ist leer.';
+  if(!await ask('Ordner „'+f.name+'“ löschen?',text,'Löschen',true))return;
+  const cur=items[id];if(!isFolder(cur))return;
+  cur.deletedAt=Date.now();touch(cur);
+  if(folderFilter===id)folderFilter=null;
+  render();
+  toast('Ordner gelöscht','Rückgängig',()=>{const x=items[id];if(!x)return;delete x.deletedAt;touch(x);render()});
+}
+/* Ordner auswählen. Rückgabe: Ordner-Kennung, '' für „Kein Ordner“ oder null bei Abbruch */
+function pickFolder(sec,title,cur){return new Promise(r=>{
+  const d=document.createElement('div');d.className='dlg';
+  const row=(id,name,f)=>`<button class="mode" role="radio" data-pf="${esc(id)}" aria-checked="${cur===id}"${folderVar(f)}>${f?FOLDER:''}<span><strong>${esc(name)}</strong></span></button>`;
+  d.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3>
+    <div class="modes" role="radiogroup">${row('','Kein Ordner',null)}${foldersOf(sec).map(f=>row(f.id,f.name,f)).join('')}</div>
+    <button class="btn secondary" data-pnew>${PLUS}Neuer Ordner</button>
+    <div class="acts" style="grid-template-columns:1fr"><button class="no">Abbrechen</button></div></div>`;
+  document.body.appendChild(d);
+  const done=v=>{d.remove();r(v)};
+  d.onclick=async e=>{
+    if(e.target===d||e.target.closest('.no')){done(null);return}
+    const b=e.target.closest('[data-pf]');
+    if(b){done(b.dataset.pf);return}
+    if(e.target.closest('[data-pnew]')){
+      d.hidden=true;
+      const f=await newFolder(sec);
+      if(f)done(f.id);else{d.hidden=false;d.querySelector('[data-pnew]').focus()}
+    }
+  };
+  d.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();done(null)}};
+  d.querySelector('.no').focus();
+})}
+/* Antippen wählt den Ordner, gedrückt halten öffnet „Ordner bearbeiten“ */
+let flp=null,flpFired=false;
+const stopFlp=()=>{if(flp){clearTimeout(flp.t);flp=null}};
+$('#folders').onclick=async e=>{
+  if(flpFired){flpFired=false;return}
+  const ed=e.target.closest('[data-fedit]');
+  if(ed){editFolder(ed.dataset.fedit);return}
+  if(e.target.closest('[data-fnew]')){
+    const sec=tab,f=await newFolder(sec);
+    if(f){if(tab===sec){sel=null;folderFilter=f.id}render();showChip()}
+    return;
+  }
+  const b=e.target.closest('[data-folder]');
+  if(b){sel=null;folderFilter=b.dataset.folder||null;render();showChip()}
+};
+$('#folders').addEventListener('pointerdown',e=>{
+  flpFired=false;stopFlp();
+  const b=e.target.closest('[data-folder]');
+  if(e.button>0||!b||!b.dataset.folder)return;
+  const id=b.dataset.folder;
+  flp={x:e.clientX,y:e.clientY,pid:e.pointerId,t:setTimeout(()=>{flp=null;flpFired=true;try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}editFolder(id)},480)};
+});
+document.addEventListener('pointermove',e=>{if(flp&&e.pointerId===flp.pid&&(Math.abs(e.clientX-flp.x)>8||Math.abs(e.clientY-flp.y)>8))stopFlp()});
+['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,e=>{
+  if(flp&&e.pointerId===flp.pid)stopFlp();
+  if(flpFired)setTimeout(()=>{flpFired=false},350);
+}));
+$('#folders').addEventListener('contextmenu',e=>{if(e.target.closest('[data-folder]'))e.preventDefault()});
+
 function drawFilters(){
   const cw=$('#colors');let dots=[],chips=[];
   if(tab==='notes'||tab==='counters'){
-    const pool=ofKind(tab==='notes'?'note':'counter');
+    const pool=inFolder(ofKind(tab==='notes'?'note':'counter'));
     dots=COLOR_IDS.filter(c=>pool.some(i=>i.color===c)).map(c=>({v:c,c:`var(--col-${c})`,l:'Nur '+COLORS.find(x=>x[0]===c)[1]+' zeigen'}));
-    if(tab==='notes')chips=noteTags().map(t=>({v:t,l:'#'+t}));
+    if(tab==='notes')chips=noteTags(pool).map(t=>({v:t,l:'#'+t}));
   }else if(tab==='dreams'){
-    const pool=ofKind('dream');
+    const pool=inFolder(ofKind('dream'));
     dots=MOODS.filter(m=>pool.some(d=>d.mood===m[0])).map(m=>({v:m[0],c:moodVar(m),l:'Nur '+m[1]+' zeigen'}));
-    chips=symbolCounts().slice(0,15).map(s=>({v:s.name,l:s.name}));
+    chips=symbolCounts(pool).slice(0,15).map(s=>({v:s.name,l:s.name}));
   }else if(tab==='contracts'){
-    const pool=ofKind('contract');
+    const pool=inFolder(ofKind('contract'));
     chips=CATS.filter(c=>pool.some(k=>(k.cat||'other')===c[0])).map(c=>({v:c[0],l:c[1],cat:1}));
   }
   if(colorFilter&&!dots.some(d=>d.v===colorFilter)&&!chips.some(c=>c.cat&&c.v===colorFilter))colorFilter=null;
@@ -856,9 +1078,13 @@ $('#colors').onclick=e=>{
   else if(t){tagFilter=same(tagFilter,t.dataset.tag)?null:t.dataset.tag;render()}
 };
 function wrap(it,inner){if(S.view!=='list')return `<li>${inner}</li>`;return `<li class="swipe"><div class="under"><button data-del="${esc(it.id)}" tabindex="-1" aria-label="${KIND_ONE[it.kind]} löschen">${TRASH}Löschen</button></div>${inner}</li>`}
+function noHits(){
+  if(activeFolder()&&!colorFilter&&!tagFilter)return `<div class="empty"><strong>Dieser Ordner ist leer</strong><p>Halte einen Eintrag gedrückt und tippe unten auf „Ordner“, um ihn hierher zu verschieben. Neue Einträge landen gleich in diesem Ordner.</p></div>`;
+  return `<div class="empty"><strong>Keine Treffer</strong><p>Probier einen anderen Suchbegriff oder tippe auf „Alle“.</p></div>`;
+}
 function emptyMsg(sec,any,text){
-  $('#main').innerHTML=any
-    ?`<div class="empty"><strong>Keine Treffer</strong><p>Probier einen anderen Suchbegriff oder tippe auf „Alle“.</p></div>`
+  $('#main').innerHTML=any||activeFolder()
+    ?noHits()
     :`<div class="empty"><strong>Noch keine ${sec.many}</strong><p>${text}</p></div>`;
 }
 
@@ -873,10 +1099,10 @@ function noteCard(n){
   return `<div class="item" data-id="${esc(n.id)}"${colorAttr(n.color)} role="button" tabindex="0"><div class="row"><h3>${n.pinned?PIN:''}${esc(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short'})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
     ${prev?`<p class="preview">${esc(prev)}</p>`:''}
     ${cl.length?`<div class="cl"><div class="prog">${done} von ${cl.length} erledigt</div>${cl.slice(0,5).map(x=>`<button class="cli" role="checkbox" aria-checked="${!!x.done}" data-note="${esc(n.id)}" data-check="${esc(x.id)}"><span class="ck">${TICK}</span><span class="t">${esc(x.text)}</span></button>`).join('')}${cl.length>5?`<div class="more">+ ${cl.length-5} weitere</div>`:''}</div>`:''}
-    ${(n.tags||[]).length?`<div class="tags">${n.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:''}</div>`;
+    ${(n.tags||[]).length?`<div class="tags">${n.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:''}${folderTag(n)}</div>`;
 }
 function renderNotes(){
-  let l=ofKind('note').filter(hit);
+  let l=inFolder(ofKind('note')).filter(hit);
   if(tagFilter)l=l.filter(n=>(n.tags||[]).some(t=>same(t,tagFilter)));
   if(colorFilter)l=l.filter(n=>n.color===colorFilter);
   l.sort((a,b)=>(!!b.pinned-!!a.pinned)||((b.updatedAt||0)-(a.updatedAt||0)));
@@ -892,11 +1118,11 @@ function counterCard(c){
     ${r.best?`<div class="extra">${esc(r.best)}</div>`:''}
     ${r.next?`<div class="extra">${esc(r.next)}</div>`:''}
     ${r.badge?`<span class="badge">${esc(r.badge)}</span>`:''}
-    ${c.note?`<p class="preview">${esc(c.note)}</p>`:''}</div>
+    ${c.note?`<p class="preview">${esc(c.note)}</p>`:''}${folderTag(c)}</div>
     <div class="num"><b>${r.num}</b><span>${esc(r.unit)}</span></div></div>`;
 }
 function renderCounters(){
-  const all=ofKind('counter').filter(hit).filter(c=>!colorFilter||c.color===colorFilter);
+  const all=inFolder(ofKind('counter')).filter(hit).filter(c=>!colorFilter||c.color===colorFilter);
   if(!all.length)return emptyMsg(secById('counters'),ofKind('counter').length,'Ein Zähler zeigt dir, wie viele Tage seit oder bis zu einem Datum vergehen. Tippe unten rechts auf „Neuer Zähler“.');
   const pinned=all.filter(c=>c.pinned).sort((a,b)=>calc(a).k-calc(b).k);
   const rest=all.filter(c=>!c.pinned);
@@ -918,24 +1144,24 @@ function dreamCard(d){
     <div class="dday"><b>${p.d}</b><span>${WD[new Date(U(p)).getUTCDay()]}</span></div>
     <div class="dinfo"><h3>${esc(head)}</h3>${prev?`<p class="preview">${esc(prev)}</p>`:''}
     ${meta?`<div class="dmeta">${meta}</div>`:''}
-    ${(d.symbols||[]).length?`<div class="tags">${d.symbols.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</div>`:''}</div></div>`;
+    ${(d.symbols||[]).length?`<div class="tags">${d.symbols.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</div>`:''}${folderTag(d)}</div></div>`;
 }
 function renderDreams(){
   const allD=ofKind('dream');
-  let l=allD.filter(hit);
+  let l=inFolder(allD).filter(hit);
   if(colorFilter)l=l.filter(d=>d.mood===colorFilter);
   if(tagFilter)l=l.filter(d=>(d.symbols||[]).some(s=>same(s,tagFilter)));
   l.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||((b.updatedAt||0)-(a.updatedAt||0)));
   let h='';
-  if(allD.length>=3&&!q&&!colorFilter&&!tagFilter){
+  if(allD.length>=3&&!q&&!colorFilter&&!tagFilter&&!activeFolder()){
     const ym=today().slice(0,7),month=allD.filter(d=>(d.date||'').startsWith(ym)).length,lucid=allD.filter(d=>d.lucid).length;
     const top=symbolCounts().filter(s=>s.n>1).slice(0,8);
     h+=`<div class="stats"><div class="nums"><div><b>${month}</b><span>diesen Monat</span></div><div><b>${allD.length}</b><span>insgesamt</span></div><div><b>${lucid}</b><span>Klarträume</span></div></div>
       ${top.length?`<h3>Kommt bei dir oft vor</h3><div class="chips">${top.map(s=>`<button class="chip" data-symf="${esc(s.name)}">${esc(s.name)} · ${s.n}</button>`).join('')}</div>`:''}</div>`;
   }
   if(!l.length){
-    if(!allD.length){$('#main').innerHTML=`<div class="empty"><strong>Noch keine Träume</strong><p>Schreib deinen Traum gleich nach dem Aufwachen auf – nach wenigen Minuten ist das meiste vergessen. Tippe unten rechts auf „Neuer Traum“.</p></div>`;return}
-    $('#main').innerHTML=h+`<div class="empty"><strong>Keine Treffer</strong><p>Probier einen anderen Suchbegriff oder tippe auf „Alle“.</p></div>`;return;
+    if(!allD.length&&!activeFolder()){$('#main').innerHTML=`<div class="empty"><strong>Noch keine Träume</strong><p>Schreib deinen Traum gleich nach dem Aufwachen auf – nach wenigen Minuten ist das meiste vergessen. Tippe unten rechts auf „Neuer Traum“.</p></div>`;return}
+    $('#main').innerHTML=h+noHits();return;
   }
   let cur='';
   for(const d of l){
@@ -952,24 +1178,24 @@ function contractCard(c,info){
   const who=[c.provider,cat[1]].filter(Boolean).join(' · ');
   return `<div class="item contract" data-id="${esc(c.id)}" data-tone="${r.tone}"${cat[2]?colorAttr(cat[2]):''} role="button" tabindex="0">
     <div class="info"><h3>${esc(c.title||'Ohne Namen')}</h3>${who?`<div class="when">${esc(who)}</div>`:''}
-      <div class="kline">${esc(r.label)}</div>${r.sub?`<div class="extra">${esc(r.sub)}</div>`:''}</div>
+      <div class="kline">${esc(r.label)}</div>${r.sub?`<div class="extra">${esc(r.sub)}</div>`:''}${folderTag(c)}</div>
     ${+c.cost?`<div class="num money"><b>${money(c.cost)}</b><span>${iv[1]}</span></div>`:''}</div>`;
 }
 function renderContracts(){
   const allC=ofKind('contract');
-  let l=allC.filter(hit);
+  let l=inFolder(allC).filter(hit);
   if(colorFilter)l=l.filter(c=>(c.cat||'other')===colorFilter);
-  if(!allC.length){$('#main').innerHTML=`<div class="empty"><strong>Noch keine Verträge</strong><p>Trag Handy, Strom, Versicherungen und Abos ein. Die App rechnet dir aus, was du im Monat zahlst und bis wann du kündigen musst.</p></div>`;return}
+  if(!allC.length&&!activeFolder()){$('#main').innerHTML=`<div class="empty"><strong>Noch keine Verträge</strong><p>Trag Handy, Strom, Versicherungen und Abos ein. Die App rechnet dir aus, was du im Monat zahlst und bis wann du kündigen musst.</p></div>`;return}
   const act=allC.map(c=>[c,contractInfo(c)]).filter(x=>x[1].active);
   const perM=act.reduce((s,[c])=>s+monthly(c),0);
   let h='';
-  if(!q&&!colorFilter){
+  if(!q&&!colorFilter&&!activeFolder()){
     const byCat=CATS.map(k=>({k,v:act.filter(([c])=>(c.cat||'other')===k[0]).reduce((s,[c])=>s+monthly(c),0)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
     const max=byCat.length?byCat[0].v:1;
     h+=`<div class="sumcard"><div class="sumrow"><div><span>Pro Monat</span><b>${money(perM)}</b></div><div><span>Pro Jahr</span><b>${money(perM*12)}</b></div></div>
       ${byCat.length>1?`<div class="cats">${byCat.map(x=>`<div class="cat"><div><span>${esc(x.k[1])}</span><span>${money(x.v)}</span></div><div class="bar"><i style="width:${Math.max(4,x.v/max*100)}%"></i></div></div>`).join('')}</div>`:''}</div>`;
   }
-  if(!l.length){$('#main').innerHTML=h+`<div class="empty"><strong>Keine Treffer</strong><p>Probier einen anderen Suchbegriff oder tippe auf „Alle“.</p></div>`;return}
+  if(!l.length){$('#main').innerHTML=h+noHits();return}
   const rows=l.map(c=>[c,contractInfo(c)]).sort((a,b)=>a[1].rank-b[1].rank||((a[1].k??1e9)-(b[1].k??1e9))||(a[0].title||'').localeCompare(b[0].title||'','de'));
   const grp=(t,list)=>list.length?`<h2 class="group">${t}</h2><ul class="list">${list.map(([c,r])=>wrap(c,contractCard(c,r))).join('')}</ul>`:'';
   h+=grp('Frist in den nächsten 60 Tagen',rows.filter(x=>x[1].rank===0));
@@ -1125,7 +1351,7 @@ function askPass(title,text,confirm,err){return new Promise(r=>{
 })}
 let sessPass=null;
 async function doExport(){
-  let payload=JSON.stringify({app:'kladde',version:8,exportedAt:new Date().toISOString(),settings:S,items:Object.values(items)},null,1);
+  let payload=JSON.stringify({app:'kladde',version:9,exportedAt:new Date().toISOString(),settings:S,items:Object.values(items)},null,1);
   let enc=false;
   if(S.backupEncrypt){
     if(!hasCrypto()){toast('Verschlüsseln geht hier nicht. Öffne die App über ihre https-Adresse.');return}
@@ -1144,9 +1370,11 @@ async function doExport(){
 
 /* ---------- Kalender-Datei (.ics) ---------- */
 const CAL_ICON='<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>';
-const icsEsc=t=>String(t??'').replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+const icsEsc=t=>String(t??'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
 const icsD=p=>String(p.y).padStart(4,'0')+String(p.m).padStart(2,'0')+String(p.d).padStart(2,'0');
-function icsFold(line){const out=[];let t=line;while(t.length>60){out.push(t.slice(0,60));t=' '+t.slice(60)}out.push(t);return out.join('\r\n')}
+/* Zeilen höchstens 75 Byte lang (RFC 5545). Umbrochen wird nur zwischen ganzen Zeichen, sonst zerbrechen Umlaute und Emoji. */
+const utf8Len=c=>{const n=c.codePointAt(0);return n<0x80?1:n<0x800?2:n<0x10000?3:4};
+function icsFold(line){const out=[];let cur='',n=0;for(const ch of line){const b=utf8Len(ch);if(n+b>75){out.push(cur);cur=' ';n=1}cur+=ch;n+=b}out.push(cur);return out.join('\r\n')}
 function buildIcs(evts){
   const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
   const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Kladde//DE','CALSCALE:GREGORIAN'];
@@ -1254,7 +1482,7 @@ async function drawSnaps(){
     if(!await ask('Stand wiederherstellen?',`Die App springt auf den Stand vom ${d.toLocaleDateString('de-DE',{day:'numeric',month:'long'})}, ${d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr zurück. Dein jetziger Stand wird vorher als Kopie gesichert – du kannst also zurück.`,'Wiederherstellen'))return;
     let data;try{data=JSON.parse(x.data)}catch(e){toast('Diese Kopie ist beschädigt');return}
     await makeSnap('restore');
-    items=data;save();render();toast('Stand wiederhergestellt');
+    items=data;fixFolders();save();render();toast('Stand wiederhergestellt');
   });
 }
 
@@ -1262,7 +1490,7 @@ async function drawSnaps(){
 const LSZ='kladde.backupSnooze';
 let duePrompted=false;
 async function checkBackupDue(){
-  const bd=+S.backupDays;if(duePrompted||!bd||draft||document.querySelector('.dlg'))return;
+  const bd=+S.backupDays;if(duePrompted||!bd||draft||dg||document.querySelector('.dlg'))return;
   if(live().length<3)return;
   const lb=lastBackup();if(lb&&daysSince(lb)<bd)return;
   let snooze=null;try{snooze=localStorage.getItem(LSZ)}catch(e){}
@@ -1289,26 +1517,42 @@ $('#file').onchange=async e=>{
   }
   try{list=Array.isArray(j)?j:j.items;if(!Array.isArray(list))throw 0}
   catch(err){toast('Das ist keine gültige Sicherungsdatei');return}
-  list=list.filter(i=>i&&typeof i.id==='string'&&['note','counter','mark','dream','contract'].includes(i.kind)).map(i=>{
+  list=list.filter(i=>i&&typeof i.id==='string'&&['note','counter','mark','dream','contract','folder'].includes(i.kind)&&(i.kind!=='folder'||(secById(i.sec)&&cleanName(i.name)))).map(i=>{
     const x={...i,kind:i.kind==='mark'?'counter':i.kind};
     if(x.kind==='note'){x.html=x.html!=null?sanitize(x.html):textToHtml(x.body||'')}
     return x;
   });
   if(!list.length){toast('Die Datei enthält keine Einträge');return}
-  const parts=SECTIONS.map(s=>{const n=list.filter(i=>i.kind===s.kind).length;return n?n+' '+(n===1?s.one:s.many):''}).filter(Boolean).join(', ');
+  const parts=SECTIONS.map(s=>{const n=list.filter(i=>i.kind===s.kind).length;return n?n+' '+(n===1?s.one:s.many):''}).concat((n=>n?n+' Ordner':'')(list.filter(i=>i.kind==='folder'&&!i.deletedAt).length)).filter(Boolean).join(', ')||'nur gelöschte Ordner';
   if(!await ask('Sicherung laden?',`Gefunden: ${parts}. Sie werden mit deinen jetzigen Einträgen zusammengeführt. Bei doppelten Einträgen gewinnt die neuere Fassung.`,'Laden'))return;
   await makeSnap('import');
-  let added=0;
-  for(const i of list){const o=items[i.id];if(!o||(i.updatedAt||0)>(o.updatedAt||0)){items[i.id]=i;added++}}
-  save();render();toast(added+' Einträge übernommen');
+  let added=0,addedF=0;
+  for(const i of list){
+    const o=items[i.id];let took=false;
+    if(!o||(i.updatedAt||0)>(o.updatedAt||0)){items[i.id]=i;took=true}
+    /* Inhalt und Ordner getrennt abgleichen: Beim Ordner zählt, wo zuletzt verschoben wurde. */
+    if(o&&i.kind!=='folder'){
+      const at=x=>+x.folderAt||0,src=at(i)>at(o)?i:o,dst=items[i.id];
+      if(dst!==src&&(at(dst)!==at(src)||dst.folderId!==src.folderId)){
+        if(src.folderId!=null)dst.folderId=src.folderId;else delete dst.folderId;
+        if(src.folderAt!=null)dst.folderAt=src.folderAt;else delete dst.folderAt;
+        if(src===i)took=true;
+      }
+    }
+    if(took){if(i.kind==='folder')addedF++;else added++}
+  }
+  fixFolders();
+  save();render();toast(added+' Einträge'+(addedF?' und '+addedF+' Ordner':'')+' übernommen');
 };
 
 /* ---------- Editor: allgemein ---------- */
 /* Automatisch speichern: alles, was du tippst oder änderst, wird nach einer halben Sekunde gesichert.
    „Zurück“, „Fertig“, die Zurück-Geste des Handys und das Wechseln in eine andere App speichern ebenfalls. */
-let saved=null, origItem=null, autoT=0, edHist=false, pendingBack=0, editChanged=false;
+let saved=null, savedBody=null, origItem=null, autoT=0, edHist=false, pendingBack=0, editChanged=false;
 function cleanCopy(d){const c=JSON.parse(JSON.stringify(d));if(c.checklist)c.checklist=c.checklist.filter(x=>x.text.trim());delete c._touched;return c}
 const sigOf=d=>{const c=cleanCopy(d);delete c.updatedAt;return JSON.stringify(c)};
+/* Wie sigOf, aber ohne Ordner: So lässt sich erkennen, ob nur verschoben wurde (dann bleibt das Datum). */
+const bodySig=d=>{const c=cleanCopy(d);delete c.updatedAt;delete c.folderId;delete c.folderAt;return JSON.stringify(c)};
 function setStat(t){const e=$('#estat');if(e)e.textContent=t}
 function autosave(){
   if(!draft)return false;
@@ -1316,8 +1560,10 @@ function autosave(){
   if(isEmpty(draft))return false;
   const sg=sigOf(draft);
   if(sg===saved)return false;
-  touch(cleanCopy(draft));
-  saved=sg;editChanged=true;
+  const c=cleanCopy(draft),old=items[c.id],bs=bodySig(draft);
+  if(old&&bs===savedBody){c.updatedAt=old.updatedAt;items[c.id]=c;save()}
+  else touch(c);
+  saved=sg;savedBody=bs;editChanged=true;
   setStat('Automatisch gespeichert');
   return true;
 }
@@ -1333,7 +1579,7 @@ function openEditor(item,fresh){
   ({note:noteForm,counter:counterForm,dream:dreamForm,contract:contractForm})[draft.kind]();
   orig=JSON.stringify(draft);
   origItem=fresh?null:JSON.parse(JSON.stringify(item));
-  saved=fresh?null:sigOf(draft);editChanged=false;
+  saved=fresh?null:sigOf(draft);savedBody=fresh?null:bodySig(draft);editChanged=false;
   $('#editor').classList.add('open');
   if(!edHist){try{history.pushState({kladdeEd:1},'');edHist=true}catch(e){}}
   $('#efields').scrollTop=0;
@@ -1378,6 +1624,20 @@ function bindPin(after){$('#pinsw').onclick=()=>{draft.pinned=!draft.pinned;$('#
 const colorPicker=()=>`<span class="lbl">Farbe</span><div class="picker" role="radiogroup" id="picker"><button class="pick none" role="radio" data-col="" aria-checked="${!draft.color}" aria-label="Keine Farbe">${TICK}</button>${COLORS.map(([c,n])=>`<button class="pick" role="radio" data-col="${c}" style="--c:var(--col-${c})" aria-checked="${draft.color===c}" aria-label="${n}">${TICK}</button>`).join('')}</div>`;
 function bindColor(after){$('#picker').querySelectorAll('.pick').forEach(b=>b.onclick=()=>{if(b.dataset.col)draft.color=b.dataset.col;else delete draft.color;$('#picker').querySelectorAll('.pick').forEach(o=>o.setAttribute('aria-checked',o===b));after&&after()})}
 
+const folderField=()=>`<span class="lbl">Ordner</span><button class="field fopick" id="fo"></button>`;
+function bindFolder(after){
+  const b=$('#fo');
+  const draw=()=>{const f=folderOf(draft);b.innerHTML=`${FOLDER}<span>${f?esc(f.name):'Kein Ordner'}</span>`;b.style.setProperty('--c',f&&f.color?`var(--col-${f.color})`:'var(--muted)');b.setAttribute('aria-label','Ordner: '+(f?f.name:'Kein Ordner'))};
+  b.onclick=async()=>{
+    const d0=draft,f=folderOf(d0),cur=f?f.id:'';
+    const id=await pickFolder(secOfKind(d0.kind).id,'In Ordner verschieben',cur);
+    if(id==null||draft!==d0)return;
+    if(id!==cur){setFolder(d0,id);scheduleAuto()}
+    draw();after&&after();
+  };
+  draw();
+}
+
 /* Tag-Eingabe (Notiz-Tags und Traum-Symbole) */
 function tagBox(key,label,ph){return `<label class="lbl" for="ti">${label}</label>
   <div class="taginput"><input class="field" id="ti" placeholder="${ph}" autocomplete="off" autocapitalize="off" enterkeyhint="done"><button id="tadd">Hinzufügen</button></div>
@@ -1421,6 +1681,7 @@ function noteForm(){
     <button class="addrow" id="cladd">+ Punkt hinzufügen</button>
     ${colorPicker()}
     ${tagBox('tags','Tags <span style="font-weight:400">(optional, zum Sortieren)</span>','z. B. Arbeit')}
+    ${folderField()}
     ${pinSwitch()}
     ${delBtn()}`;
   const nb=$('#nb');
@@ -1450,7 +1711,7 @@ function noteForm(){
     syncNote();updateBar();
   };
   $('#cladd').onclick=()=>addItem(draft.checklist.length);
-  bindTags('tags',noteTags,'#');bindPin();bindColor();bindDel();
+  bindTags('tags',()=>noteTags(),'#');bindFolder();bindPin();bindColor();bindDel();
   drawList();syncNote();
 }
 function placeCaretEnd(el){const r=document.createRange();r.selectNodeContents(el);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r)}
@@ -1507,6 +1768,7 @@ function counterForm(){
     ${colorPicker()}
     <label class="lbl" for="cn">Notiz <span style="font-weight:400">(optional)</span></label>
     <input class="field" id="cn" placeholder="Kurze Ergänzung" value="${esc(draft.note)}">
+    ${folderField()}
     ${pinSwitch()}
     <div id="calw"></div>
     <div id="streakw"></div>
@@ -1521,7 +1783,7 @@ function counterForm(){
   $('#ct').oninput=e=>{draft.title=e.target.value;cpv()};
   $('#cn').oninput=e=>{draft.note=e.target.value;cpv()};
   $('#cd').onchange=e=>{draft.date=e.target.value||today();cpv()};
-  bindPin(cpv);bindColor(cpv);bindDel();
+  bindFolder(cpv);bindPin(cpv);bindColor(cpv);bindDel();
   cpv();
 }
 function streakBox(){
@@ -1533,6 +1795,7 @@ function streakBox(){
     <div class="stat"><span>Aktuell</span><span>${d} ${T(d)}</span></div>
     <div class="stat"><span>Rekord</span><span>${best} ${T(best)}</span></div>
     <div class="stat"><span>Neu gestartet</span><span>${draft.restarts||0} Mal</span></div>
+    ${historyBox()}
     <button class="btn secondary" id="restart">Neu starten ab heute</button>
     <div class="hint">Zum Beispiel nach einem Rückfall. Die bisherige Serie zählt weiter für den Rekord.</div></div>`;
   $('#restart').onclick=async()=>{
@@ -1543,6 +1806,17 @@ function streakBox(){
     it.date=today();touch(clean(it));shutEditor();render();
     toast('Neu gestartet. Rekord: '+best+' '+T(best));
   };
+}
+/* Frühere Serien: wird bei „Neu starten“ gespeichert (von, bis, Tage). Neueste zuerst, ab 5 Einträgen aufklappbar. */
+function historyBox(){
+  const h=(draft.history||[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.from)&&/^\d{4}-\d{2}-\d{2}$/.test(x.to)).slice().reverse();
+  if(!h.length)return'';
+  const row=x=>{const n=Math.max(0,+x.days||0);return`<div class="stat"><span>${fmtShort(P(x.from))} – ${fmtShort(P(x.to))}</span><span>${n} ${T(n)}</span></div>`};
+  const avg=Math.round(h.reduce((a,x)=>a+Math.max(0,+x.days||0),0)/h.length);
+  return `<div class="hist"><h3>Bisherige Serien</h3>
+    ${h.length>1?`<div class="stat"><span>Durchschnitt</span><span>${avg} ${T(avg)}</span></div>`:''}
+    ${h.slice(0,5).map(row).join('')}
+    ${h.length>5?`<details><summary>${h.length-5} ältere anzeigen</summary>${h.slice(5).map(row).join('')}</details>`:''}</div>`;
 }
 function cpv(){$('#pv').innerHTML='<li>'+counterCard({...draft,title:draft.title||'Ohne Namen'})+'</li>';streakBox();calBox()}
 
@@ -1562,6 +1836,7 @@ function dreamForm(){
     <button class="switch" role="switch" id="recur" aria-checked="${!!draft.recurring}"><span>Wiederkehrender Traum</span><i></i></button>
     ${tagBox('symbols','Symbole, Orte und Personen <span style="font-weight:400">(optional)</span>','z. B. Wasser, Schule, Vater')}
     <div class="hint">Mit der Zeit zeigt dir die App, was in deinen Träumen oft vorkommt.</div>
+    ${folderField()}
     ${delBtn()}`;
   const tx=$('#dtx');
   const wc=()=>{const w=wordCount(draft.text||'');$('#dwc').textContent=w?`${w} ${w===1?'Wort':'Wörter'}`:''};
@@ -1575,7 +1850,7 @@ function dreamForm(){
   });
   $('#lucid').onclick=()=>{draft.lucid=!draft.lucid;$('#lucid').setAttribute('aria-checked',draft.lucid)};
   $('#recur').onclick=()=>{draft.recurring=!draft.recurring;$('#recur').setAttribute('aria-checked',draft.recurring)};
-  bindTags('symbols',()=>symbolCounts().map(s=>s.name),'');bindDel();
+  bindTags('symbols',()=>symbolCounts().map(s=>s.name),'');bindFolder();bindDel();
   wc();requestAnimationFrame(grow);
 }
 
@@ -1612,6 +1887,7 @@ function contractForm(){
     <input class="field" id="knr" value="${esc(d.number)}" autocomplete="off">
     <label class="lbl" for="kno">Notiz <span style="font-weight:400">(optional)</span></label>
     <input class="field" id="kno" placeholder="z. B. Kündigung per Mail an …" value="${esc(d.note)}">
+    ${folderField()}
     <button class="switch" role="switch" id="kcan" aria-checked="${!!d.cancelled}"><span>Schon gekündigt</span><i></i></button>
     <div id="kendw" ${d.cancelled?'':'hidden'}><label class="lbl" for="ke">Endet am</label><input class="field" id="ke" type="date" value="${esc(d.endDate)}"></div>
     <div id="calw"></div>
@@ -1642,7 +1918,7 @@ function contractForm(){
   v('#kno').oninput=e=>{d.note=e.target.value};
   v('#kcan').onclick=()=>{d.cancelled=!d.cancelled;v('#kcan').setAttribute('aria-checked',d.cancelled);v('#kendw').hidden=!d.cancelled;kpv()};
   v('#ke').onchange=e=>{d.endDate=e.target.value;kpv()};
-  bindDel();kpv();
+  bindFolder(kpv);bindDel();kpv();
 }
 function syncContractFields(){
   const d=draft;
@@ -1674,7 +1950,7 @@ $('#main').onclick=e=>{
   if(del){softDelete(del.dataset.del);openSwipe=null;return}
   if(openSwipe){closeSwipe();return}
   const xh=e.target.closest('[data-xid]');if(xh){openById(xh.dataset.xid);return}
-  const xm=e.target.closest('[data-xtab]');if(xm){tab=xm.dataset.xtab;colorFilter=null;tagFilter=null;try{localStorage.setItem(LST,tab)}catch(_){}render();window.scrollTo(0,0);return}
+  const xm=e.target.closest('[data-xtab]');if(xm){tab=xm.dataset.xtab;folderFilter=null;colorFilter=null;tagFilter=null;try{localStorage.setItem(LST,tab)}catch(_){}render();window.scrollTo(0,0);return}
   const sf=e.target.closest('[data-symf]');
   if(sf){tagFilter=sf.dataset.symf;render();return}
   const c=e.target.closest('[data-check]');
@@ -1687,6 +1963,7 @@ $('#main').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.i
 let sel=null,lp=null,lpFired=false,selBar=null;
 const SEL_X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const SEL_PAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.6-2-.5-1.2.2-2.5 1.6-2.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/></svg>';
+const SEL_ALL=svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/>',2.2);
 const SEL_PLURAL=n=>n+(n===1?' Eintrag':' Einträge');
 const visIds=()=>[...document.querySelectorAll('#main .item[data-id]')].filter(e=>!e.closest('.pv')&&!e.closest('.xres')).map(e=>e.dataset.id);
 const canColor=()=>tab==='notes'||tab==='counters';
@@ -1695,11 +1972,12 @@ function drawSelBar(){
   document.body.classList.add('selmode');
   if(!selBar){
     selBar=document.createElement('div');selBar.id='selbar';
-    selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}</button><span class="cnt" aria-live="polite"></span><button data-sa="all">Alle</button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="del" class="del">Löschen</button></div>`;
+    selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}</button><span class="cnt" aria-live="polite"></span><button data-sa="all">${SEL_ALL}Alle</button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="fol">${FOLDER}Ordner</button><button data-sa="del" class="del">${TRASH}Löschen</button></div>`;
     selBar.onclick=e=>{const b=e.target.closest('[data-sa]');if(!b)return;const a=b.dataset.sa;
       if(a==='x')exitSel();
       else if(a==='all'){const v=visIds();if(sel.size===v.length)exitSel();else{sel=new Set(v);markSel()}}
       else if(a==='col')colorSel();
+      else if(a==='fol')folderSel();
       else if(a==='del')delSel()};
     document.body.appendChild(selBar);
   }
@@ -1720,6 +1998,24 @@ function delSel(){
   save();sel=null;render();
   toast(SEL_PLURAL(ids.length)+' gelöscht','Rückgängig',()=>{ids.forEach(id=>{if(items[id]){delete items[id].deletedAt;items[id].updatedAt=Date.now()}});save();render()});
 }
+async function folderSel(){
+  const sec=secById(tab),ids=[...sel].filter(id=>items[id]);if(!ids.length||!sec)return;
+  const at=new Set(ids.map(id=>{const f=folderOf(items[id]);return f?f.id:''}));
+  const to=await pickFolder(sec.id,SEL_PLURAL(ids.length)+' verschieben',at.size===1?[...at][0]:null);
+  if(to==null)return;
+  moveItems(ids,to);
+}
+/* Einträge in einen Ordner verschieben ('' = kein Ordner), mit Rückgängig */
+function moveItems(ids,to){
+  const cur=i=>{const f=folderOf(i);return f?f.id:''};
+  const old=ids.filter(id=>items[id]&&cur(items[id])!==to).map(id=>[id,cur(items[id])]);
+  sel=null;
+  if(!old.length){render();toast(to?'Ist schon in diesem Ordner':'Ist in keinem Ordner');return}
+  old.forEach(([id])=>setFolder(items[id],to));
+  save();render();
+  const f=to?items[to]:null;
+  toast(SEL_PLURAL(old.length)+(f?' in „'+f.name+'“ verschoben':' aus dem Ordner genommen'),'Rückgängig',()=>{old.forEach(([id,o])=>{if(items[id])setFolder(items[id],o)});save();render()});
+}
 function colorSel(){
   const ids=[...sel].filter(id=>items[id]);if(!ids.length)return;
   const d=document.createElement('div');d.className='dlg';
@@ -1737,17 +2033,123 @@ function colorSel(){
   };
 }
 $('#main').addEventListener('pointerdown',e=>{
-  lpFired=false;if(lp)clearTimeout(lp.t);lp=null;
-  if(e.button>0||sel)return;
+  if(lp)clearTimeout(lp.t);lp=null;
+  if(!e.isPrimary)return;
+  lpFired=false;
+  if(e.button>0)return;
   const el=e.target.closest('.item[data-id]');
   if(!el||el.closest('.pv')||el.closest('.xres'))return;
   const id=el.dataset.id;
-  lp={x:e.clientX,y:e.clientY,pid:e.pointerId,t:setTimeout(()=>{lp=null;sw=null;lpFired=true;enterSel(id)},480)};
+  lp={x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY,pid:e.pointerId,t:setTimeout(()=>{
+    const p=lp;lp=null;sw=null;
+    const fresh=!sel;
+    if(fresh){lpFired=true;enterSel(id)}
+    armDrag(id,p,fresh);
+  },480)};
 });
-document.addEventListener('pointermove',e=>{if(lp&&e.pointerId===lp.pid&&(Math.abs(e.clientX-lp.x)>8||Math.abs(e.clientY-lp.y)>8)){clearTimeout(lp.t);lp=null}});
+document.addEventListener('pointermove',e=>{
+  if(!lp||e.pointerId!==lp.pid)return;
+  lp.cx=e.clientX;lp.cy=e.clientY;
+  if(Math.abs(e.clientX-lp.x)>8||Math.abs(e.clientY-lp.y)>8){clearTimeout(lp.t);lp=null}
+});
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,e=>{if(lp&&e.pointerId===lp.pid){clearTimeout(lp.t);lp=null}}));
 $('#main').addEventListener('contextmenu',e=>{if(e.target.closest('.item[data-id]'))e.preventDefault()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sel&&!document.querySelector('.dlg'))exitSel()});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if(dg&&dg.on)endDrag(false);
+  else if(sel&&!document.querySelector('.dlg'))exitSel();
+});
+
+/* ---------- Ziehen in Ordner ----------
+   Karte gedrückt halten (Auswahl startet) und, ohne loszulassen, auf einen Ordner ziehen. Gezogen wird die ganze Auswahl.
+   Wer vor Ablauf der Haltezeit wischt, scrollt wie immer. Wer ohne Bewegung loslässt, bleibt in der Auswahl. */
+let dg=null;
+function armDrag(id,p,fresh){
+  if(!secById(tab)||$('#folders').hidden||!sel||document.querySelector('.dlg'))return;
+  if(!fresh){try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}}
+  dg={id,pid:p.pid,x0:p.cx,y0:p.cy,x:p.cx,y:p.cy,on:false,over:null};
+}
+function startDrag(){
+  if(!sel||draft||document.querySelector('.dlg')){dg=null;return false}
+  if(!sel.has(dg.id)){sel.add(dg.id);markSel()}
+  dg.ids=[...sel];dg.on=true;lpFired=true;
+  const one=dg.ids.length===1&&items[dg.ids[0]];
+  dg.label=one?itemTitle(one):SEL_PLURAL(dg.ids.length);
+  dg.ghost=document.createElement('div');dg.ghost.id='ghost';
+  document.body.appendChild(dg.ghost);
+  $('#fwrap').style.height=$('#fwrap').offsetHeight+'px';
+  document.body.classList.add('dragging');
+  drawGhost();
+  const loop=()=>{if(!dg||!dg.on)return;dragEdges();dragHit();dg.raf=requestAnimationFrame(loop)};
+  loop();
+  return true;
+}
+function drawGhost(){
+  const o=dg.over,f=o&&o.dataset.folder?items[o.dataset.folder]:null;
+  const t=!o?dg.label:f?'In „'+f.name+'“':o.dataset.folder===''?'Aus dem Ordner nehmen':'In neuen Ordner';
+  dg.ghost.classList.toggle('hit',!!o);
+  dg.ghost.innerHTML=FOLDER+`<span>${esc(t)}</span>`;
+}
+/* Ordnerzeile oben festhalten, wenn sie weggescrollt ist. Am linken und rechten Rand läuft sie von selbst weiter. */
+function dragEdges(){
+  const w=$('#folders');
+  w.classList.toggle('float',$('#fwrap').getBoundingClientRect().top<0);
+  const r=w.getBoundingClientRect(),EDGE=48;
+  if(dg.y<r.top-24||dg.y>r.bottom+24)return;
+  const l=EDGE-(dg.x-r.left),g=EDGE-(r.right-dg.x);
+  if(l>0)w.scrollLeft-=Math.ceil(Math.min(l,EDGE)/5);
+  else if(g>0)w.scrollLeft+=Math.ceil(Math.min(g,EDGE)/5);
+}
+function dragHit(){
+  let t=null;
+  for(const dy of [0,-14,14]){
+    const el=document.elementFromPoint(dg.x,dg.y+dy);
+    t=el&&el.closest('#folders [data-folder],#folders [data-fnew]');
+    if(t)break;
+  }
+  t=t||null;
+  if(t!==dg.over){
+    if(dg.over)dg.over.classList.remove('over');
+    if(t){t.classList.add('over');try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}}
+    dg.over=t;drawGhost();
+  }
+  const g=dg.ghost,gw=g.offsetWidth,gh=g.offsetHeight;
+  const x=Math.max(8,Math.min(innerWidth-gw-8,dg.x-gw/2)),y=t||dg.y-gh-36<8?dg.y+44:dg.y-gh-36;
+  g.style.transform=`translate(${x}px,${y}px)`;
+}
+function endDrag(drop){
+  const d=dg;dg=null;
+  if(!d||!d.on)return;
+  cancelAnimationFrame(d.raf);
+  d.ghost.remove();
+  if(d.over)d.over.classList.remove('over');
+  document.body.classList.remove('dragging');
+  $('#folders').classList.remove('float');$('#fwrap').style.height='';
+  setTimeout(()=>{lpFired=false},350);
+  if(!drop||!d.over)return;
+  if('fnew'in d.over.dataset){
+    const sec=tab;
+    newFolder(sec).then(f=>{if(f){if(tab===sec)moveItems(d.ids,f.id);else render()}});
+  }else moveItems(d.ids,d.over.dataset.folder);
+}
+document.addEventListener('pointermove',e=>{
+  if(!dg||e.pointerId!==dg.pid)return;
+  if(e.pointerType==='mouse'&&!e.buttons){endDrag(false);return}
+  dg.x=e.clientX;dg.y=e.clientY;
+  if(!dg.on&&Math.hypot(dg.x-dg.x0,dg.y-dg.y0)>=10)startDrag();
+});
+document.addEventListener('pointerup',e=>{
+  if(!dg||e.pointerId!==dg.pid)return;
+  if(dg.on){dg.x=e.clientX;dg.y=e.clientY;dragHit()}
+  endDrag(true);
+});
+document.addEventListener('pointercancel',e=>{if(dg&&e.pointerId===dg.pid)endDrag(false)});
+/* Zweiter Finger oder App-Wechsel bricht ab */
+document.addEventListener('pointerdown',e=>{if(dg&&e.pointerId!==dg.pid)endDrag(false)},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endDrag(false)});
+window.addEventListener('blur',()=>endDrag(false));
+/* Nur während des Ziehens das Scrollen der Seite anhalten. Muss von Anfang an angemeldet sein, sonst greift es nicht. */
+$('#main').addEventListener('touchmove',e=>{if(dg&&e.cancelable)e.preventDefault()},{passive:false});
 
 /* Wischen zum Löschen */
 const OPEN_X=-96;
@@ -1794,10 +2196,10 @@ window.addEventListener('scroll',()=>{if(openSwipe&&!sw)closeSwipe()},{passive:t
 
 $('#fab').onclick=()=>{
   const cf=colorFilter,tf=tagFilter;
-  if(tab==='notes')openEditor({id:newId('n'),kind:'note',title:'',body:'',html:'',tags:tf?[tf]:[],checklist:[],...(cf?{color:cf}:{})},true);
-  else if(tab==='counters')openEditor({id:newId('c'),kind:'counter',title:'',date:today(),mode:'since',note:'',...(cf?{color:cf}:{})},true);
-  else if(tab==='dreams')openEditor({id:newId('d'),kind:'dream',date:today(),title:'',text:'',symbols:tf?[tf]:[],...(cf?{mood:cf}:{})},true);
-  else if(tab==='contracts')openEditor({id:newId('k'),kind:'contract',title:'',provider:'',cat:cf||'',cost:'',interval:'month',start:'',minTerm:0,renewal:'monthly',extendM:12,noticeN:1,noticeU:'months',note:'',number:''},true);
+  if(tab==='notes')openEditor({id:newId('n'),kind:'note',title:'',body:'',html:'',tags:tf?[tf]:[],checklist:[],...(cf?{color:cf}:{}),...inActive()},true);
+  else if(tab==='counters')openEditor({id:newId('c'),kind:'counter',title:'',date:today(),mode:'since',note:'',...(cf?{color:cf}:{}),...inActive()},true);
+  else if(tab==='dreams')openEditor({id:newId('d'),kind:'dream',date:today(),title:'',text:'',symbols:tf?[tf]:[],...(cf?{mood:cf}:{}),...inActive()},true);
+  else if(tab==='contracts')openEditor({id:newId('k'),kind:'contract',title:'',provider:'',cat:cf||'',cost:'',interval:'month',start:'',minTerm:0,renewal:'monthly',extendM:12,noticeN:1,noticeU:'months',note:'',number:'',...inActive()},true);
 };
 $('#save').onclick=finishEdit;
 $('#cancel').onclick=finishEdit;
