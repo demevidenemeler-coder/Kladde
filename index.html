@@ -361,6 +361,9 @@ textarea.field.dtext{min-height:34vh;resize:none;font-family:var(--read);font-si
 html[data-view="tiles"] .list:not(.xres){display:block;column-count:2;column-gap:10px}
 html[data-view="tiles"] .list:not(.xres)>li{break-inside:avoid;margin:0 0 10px;display:block}
 html[data-view="tiles"] .list.pv{column-count:1;max-width:220px}
+/* Eigene Reihenfolge: Zeile für Zeile, damit eine Karte dort liegen bleibt, wo sie abgelegt wird */
+html[data-view="tiles"] .list.man:not(.xres){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;column-count:auto}
+html[data-view="tiles"] .list.man:not(.xres)>li{display:grid;grid-template-columns:minmax(0,1fr);margin:0}
 html[data-view="tiles"] .item{border-radius:18px;padding:15px 16px;border:1px solid var(--line);box-shadow:none}
 html[data-view="tiles"] .item[data-color]{border:0;background:color-mix(in srgb,var(--c) 26%,var(--card))}
 html[data-view="tiles"] .item h3{font-size:calc(18px * var(--fs));font-weight:500;line-height:1.25;overflow-wrap:anywhere}
@@ -391,12 +394,12 @@ html[data-view="tiles"] .dream .dday span{margin:0}
 /* ===== Mehrfachauswahl ===== */
 .item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #selbar{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);padding:0 8px env(safe-area-inset-bottom,0px)}
-#selbar .in{max-width:620px;margin:0 auto;height:66px;display:flex;align-items:center;gap:6px}
-#selbar button{flex:none;height:52px;min-width:52px;border-radius:12px;padding:0 6px;font-weight:700;font-size:12px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
-#selbar [data-sa="x"]{min-width:44px}
+#selbar .in{max-width:620px;margin:0 auto;height:66px;display:flex;align-items:center;gap:4px}
+#selbar button{flex:none;height:52px;min-width:46px;border-radius:12px;padding:0 4px;font-weight:700;font-size:11.5px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
+#selbar [data-sa="x"]{min-width:40px}
 #selbar button[hidden]{display:none}
 #selbar button svg{width:20px;height:20px}
-#selbar .cnt{flex:1;font-weight:700;font-size:16px;padding:0 6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#selbar .cnt{flex:1;font-weight:700;font-size:16px;padding:0 4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #selbar .del{background:var(--red);color:#fff}
 body.selmode .fab{display:none!important}
 body.selmode #main .item[data-id]{position:relative}
@@ -430,6 +433,24 @@ html[data-view="tiles"] .item:not(.counter):not(.contract):not(.dream) .ftag{ord
 .dlg .mode svg{flex:none;width:20px;height:20px;color:var(--c,var(--muted))}
 .dlg .err{color:var(--red);min-height:20px}
 
+/* ===== Sortieren ===== */
+.subrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.subrow .sub{margin:0}
+.sortb{flex:none;display:flex;align-items:center;gap:6px;height:36px;margin:-8px 0;padding:0 4px;font-size:14px;font-weight:600;color:var(--ink)}
+.sortb svg{width:17px;height:17px}
+.forow{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.forow:first-child{border-top:0}
+.forow>svg{flex:none;width:20px;height:20px;color:var(--c,var(--muted))}
+.forow span{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.forow button{flex:none;width:44px;height:44px;border-radius:10px;background:var(--bg);display:grid;place-items:center;color:var(--ink)}
+.forow button svg{width:20px;height:20px}
+.forow button:disabled{opacity:.3}
+.folist{margin-top:12px;max-height:50vh;overflow-y:auto}
+body.dragging #main .item.insb{box-shadow:inset 0 6px 0 var(--ink)!important}
+body.dragging #main .item.insa{box-shadow:inset 0 -6px 0 var(--ink)!important}
+html[data-view="tiles"] body.dragging #main .item.insb{box-shadow:inset 6px 0 0 var(--ink)!important}
+html[data-view="tiles"] body.dragging #main .item.insa{box-shadow:inset -6px 0 0 var(--ink)!important}
+
 /* ===== Ziehen in Ordner ===== */
 .folders.float{position:fixed;top:0;left:0;right:0;z-index:15;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 8px 20px rgba(0,0,0,.18);padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,calc(50% - 294px)) 12px}
 body.dragging{cursor:grabbing;-webkit-user-select:none;user-select:none}
@@ -448,7 +469,7 @@ body.dragging .fchip.over svg{color:var(--ink)}
 <body>
 <div class="page">
   <h1 id="h1">Notizen</h1>
-  <div class="sub" id="sub"></div>
+  <div class="subrow"><div class="sub" id="sub"></div><button class="sortb" id="sortb" type="button" hidden></button></div>
   <div id="tools">
     <div class="srow"><label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Suchen" autocomplete="off" aria-label="Suchen"></label><button class="vt" id="vt" type="button"></button></div>
     <div id="fwrap"><div class="folders" id="folders" role="group" aria-label="Ordner"></div></div>
@@ -475,7 +496,7 @@ body.dragging .fchip.over svg{color:var(--ink)}
 
 <script>
 (function(){
-const VERSION='18';
+const VERSION='19';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -495,7 +516,7 @@ const secById=id=>SECTIONS.find(s=>s.id===id);
 const secOfKind=k=>SECTIONS.find(s=>s.kind===k);
 
 /* ---------- Einstellungen ---------- */
-const DEFAULTS={theme:'auto',fontSize:'m',previewLines:2,sections:{notes:true,counters:true,dreams:true,contracts:true},startTab:'last',showToday:true,trashDays:30,backupDays:7,backupVia:'share',backupEncrypt:false,view:'tiles'};
+const DEFAULTS={theme:'auto',fontSize:'m',previewLines:2,sections:{notes:true,counters:true,dreams:true,contracts:true},startTab:'last',showToday:true,trashDays:30,backupDays:7,backupVia:'share',backupEncrypt:false,view:'tiles',noteSort:'updated'};
 const FS={s:.9,m:1,l:1.15,xl:1.3}, FS_ORDER=['s','m','l','xl'], FS_LABEL={s:'Klein',m:'Normal',l:'Groß',xl:'Riesig'};
 let S=JSON.parse(JSON.stringify(DEFAULTS));
 try{const s=JSON.parse(localStorage.getItem(LSS)||'null');if(s)S={...S,...s,sections:{...DEFAULTS.sections,...(s.sections||{})}}}catch(e){}
@@ -800,7 +821,28 @@ function symbolCounts(list=ofKind('dream')){const m=new Map();list.forEach(d=>(d
 const FOLDER_NAME_MAX=40;
 const cleanName=v=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,FOLDER_NAME_MAX).trim():'';
 const isFolder=f=>!!f&&f.kind==='folder'&&!f.deletedAt;
-const foldersOf=sec=>Object.values(items).filter(f=>isFolder(f)&&f.sec===sec).sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true}));
+const foldersOf=sec=>Object.values(items).filter(f=>isFolder(f)&&f.sec===sec).sort((a,b)=>posOr(a,1e15)-posOr(b,1e15)||byName(a,b));
+const byName=(a,b)=>a.name.localeCompare(b.name,'de',{numeric:true});
+/* Eigene Reihenfolge: pos ist der Platz, posAt der Zeitpunkt des Sortierens. Wie beim Verschieben bleibt updatedAt unverändert.
+   Ordner ohne pos stehen hinten nach Alphabet, Notizen ohne pos kommen nach oben. */
+const hasPos=i=>typeof i.pos==='number'&&Number.isFinite(i.pos);
+const posOr=(i,d)=>hasPos(i)?i.pos:d;
+const byUpdated=(a,b)=>(b.updatedAt||0)-(a.updatedAt||0);
+const byPos=(a,b)=>a.pos-b.pos||byUpdated(a,b)||(a.id<b.id?-1:1);
+const allNotes=()=>Object.values(items).filter(i=>i.kind==='note');
+const SORTS=[['updated','Zuletzt geändert','Neueste Änderung zuerst'],['title','Nach Titel','Von A bis Z'],['manual','Eigene Reihenfolge','Karte gedrückt halten und an die gewünschte Stelle ziehen']];
+const noteSort=()=>SORTS.some(x=>x[0]===S.noteSort)?S.noteSort:'updated';
+function noteCmp(){
+  const m=noteSort();
+  const f=m==='manual'?byPos:m==='title'?(a,b)=>noteTitle(a).localeCompare(noteTitle(b),'de',{numeric:true})||byUpdated(a,b):byUpdated;
+  return(a,b)=>(!!b.pinned-!!a.pinned)||f(a,b);
+}
+function ensurePos(){
+  const miss=allNotes().filter(i=>!hasPos(i));if(!miss.length)return;
+  let min=allNotes().reduce((m,i)=>Math.min(m,posOr(i,m)),0);
+  miss.sort(byUpdated).reverse().forEach(i=>{i.pos=--min;if(!+i.posAt)i.posAt=1});
+}
+function setPin(i,on){i.pinned=!!on;i.pinAt=Date.now()}
 function folderOf(i){const f=i.folderId!=null?items[i.folderId]:null,sc=secOfKind(i.kind);return isFolder(f)&&sc&&f.sec===sc.id?f:null}
 /* Gewählter Ordner. Beim Suchen gilt er nicht, denn die Suche geht immer über alles. */
 function activeFolder(){if(q||!folderFilter)return null;const f=items[folderFilter];return isFolder(f)&&f.sec===tab?f:null}
@@ -860,6 +902,7 @@ function render(){
   $('#tools').hidden=!sec;$('#fab').hidden=!sec;
   if(sec){$('#fabl').textContent=sec.fab;$('#q').placeholder='In allen Bereichen suchen'}
   drawVT();
+  drawSort();
   drawFolders();
   drawFilters();
   let top='';
@@ -874,6 +917,7 @@ function render(){
   ({notes:renderNotes,counters:renderCounters,dreams:renderDreams,contracts:renderContracts,settings:renderSettings})[tab]();
   if(sec&&q)renderOthers();
   markSel();
+  syncBack();
 }
 function snippet(i){
   const ql=q.toLowerCase();
@@ -905,6 +949,36 @@ function drawVT(){
   b.setAttribute('aria-label',tiles?'Als Liste anzeigen':'Als Kacheln anzeigen');
   b.title=tiles?'Als Liste anzeigen':'Als Kacheln anzeigen';
 }
+const SORT_I=svg('<path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/>',2.2);
+function drawSort(){
+  const b=$('#sortb');b.hidden=tab!=='notes';
+  if(b.hidden)return;
+  const t=SORTS.find(x=>x[0]===noteSort())[1];
+  b.innerHTML=SORT_I+`<span>${t}</span>`;b.setAttribute('aria-label','Sortierung: '+t);
+}
+function setSort(m){
+  if(m==='manual'&&!allNotes().some(hasPos)){
+    /* Beim ersten Mal so anfangen, wie die Notizen gerade stehen, damit nichts springt */
+    allNotes().sort(noteCmp()).forEach((i,k)=>{i.pos=k;if(!+i.posAt)i.posAt=1});
+    save();
+  }
+  S.noteSort=m;saveSettings();render();
+  if(m==='manual')toast('Karte gedrückt halten und an die gewünschte Stelle ziehen');
+}
+$('#sortb').onclick=()=>{
+  const d=document.createElement('div');d.className='dlg';
+  d.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Notizen sortieren"><h3>Notizen sortieren</h3><p>Angepinnte Notizen stehen immer oben.</p>
+    <div class="modes" role="radiogroup">${SORTS.map(x=>`<button class="mode" role="radio" data-sort="${x[0]}" aria-checked="${x[0]===noteSort()}"><span class="dot"></span><span><strong>${x[1]}</strong><small>${x[2]}</small></span></button>`).join('')}</div>
+    <div class="acts" style="grid-template-columns:1fr"><button class="no">Abbrechen</button></div></div>`;
+  document.body.appendChild(d);
+  d.onclick=e=>{
+    if(e.target===d||e.target.closest('.no')){d.remove();return}
+    const b=e.target.closest('[data-sort]');
+    if(b){d.remove();setSort(b.dataset.sort)}
+  };
+  d.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();d.remove()}};
+  d.querySelector('.no').focus();
+};
 $('#vt').onclick=()=>{S.view=S.view==='list'?'tiles':'list';saveSettings();applySettings();render()};
 const FOLDER=svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',2.2);
 const DOTS='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/></svg>';
@@ -946,6 +1020,7 @@ function askFolder(sec,f){return new Promise(r=>{
     <div class="hint err" id="fne" role="alert"></div>
     <div class="picker" role="radiogroup" aria-label="Farbe"><button class="pick none" role="radio" data-col="" aria-label="Keine Farbe">${TICK}</button>${COLORS.map(([c,n])=>`<button class="pick" role="radio" data-col="${c}" style="--c:var(--col-${c})" aria-label="${n}">${TICK}</button>`).join('')}</div>
     <div class="acts"><button class="no">Abbrechen</button><button class="yes">${f?'Speichern':'Anlegen'}</button></div>
+    ${f&&foldersOf(sec).length>1?`<button class="btn secondary" data-fsort>${SORT_I}Reihenfolge ändern</button>`:''}
     ${f?'<button class="btn danger" data-fdel>Ordner löschen</button>':''}</div>`;
   document.body.appendChild(d);
   const inp=d.querySelector('#fn'),er=d.querySelector('#fne');
@@ -964,6 +1039,7 @@ function askFolder(sec,f){return new Promise(r=>{
     const p=e.target.closest('.pick');
     if(p){color=p.dataset.col;mark()}
     else if(e.target.closest('.yes'))ok();
+    else if(e.target.closest('[data-fsort]'))done('sort');
     else if(e.target.closest('[data-fdel]'))done('delete');
   };
   d.onkeydown=e=>{
@@ -982,9 +1058,34 @@ async function editFolder(id){
   const v=await askFolder(f.sec,f);
   const cur=items[id];if(!v||!isFolder(cur))return;
   if(v==='delete'){deleteFolder(id);return}
+  if(v==='sort'){sortFolders(cur.sec);return}
   if(v.name===cur.name&&v.color===(cur.color||''))return;
   cur.name=v.name;if(v.color)cur.color=v.color;else delete cur.color;
   touch(cur);render();toast('Ordner gespeichert');
+}
+function sortFolders(sec){
+  const UP=svg('<path d="M6 15l6-6 6 6"/>',2.6),DOWN=svg('<path d="M6 9l6 6 6-6"/>',2.6);
+  const list=foldersOf(sec);
+  const d=document.createElement('div');d.className='dlg';
+  d.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Ordner sortieren"><h3>Ordner sortieren</h3>
+    <div class="folist"></div>
+    <button class="btn secondary" data-az>Nach Alphabet ordnen</button>
+    <div class="acts"><button class="no">Abbrechen</button><button class="yes">Speichern</button></div></div>`;
+  const draw=()=>{d.querySelector('.folist').innerHTML=list.map((f,i)=>`<div class="forow"${folderVar(f)}>${FOLDER}<span>${esc(f.name)}</span><button data-mv="-1" data-i="${i}" aria-label="${esc(f.name)} nach vorn"${i?'':' disabled'}>${UP}</button><button data-mv="1" data-i="${i}" aria-label="${esc(f.name)} nach hinten"${i<list.length-1?'':' disabled'}>${DOWN}</button></div>`).join('')};
+  draw();document.body.appendChild(d);
+  d.onclick=e=>{
+    if(e.target===d||e.target.closest('.no')){d.remove();return}
+    const b=e.target.closest('[data-mv]');
+    if(b){const i=+b.dataset.i,k=i+ +b.dataset.mv;if(list[k]){[list[i],list[k]]=[list[k],list[i]];draw()}}
+    else if(e.target.closest('[data-az]')){list.sort(byName);draw()}
+    else if(e.target.closest('.yes')){
+      const now=Date.now();
+      list.forEach((f,i)=>{const x=items[f.id];if(isFolder(x)){x.pos=i;x.posAt=now}});
+      d.remove();save();render();toast('Reihenfolge gespeichert');
+    }
+  };
+  d.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();d.remove()}};
+  d.querySelector('.no').focus();
 }
 async function deleteFolder(id){
   const f=items[id],sec=f&&secById(f.sec);if(!isFolder(f)||!sec)return;
@@ -1105,9 +1206,10 @@ function renderNotes(){
   let l=inFolder(ofKind('note')).filter(hit);
   if(tagFilter)l=l.filter(n=>(n.tags||[]).some(t=>same(t,tagFilter)));
   if(colorFilter)l=l.filter(n=>n.color===colorFilter);
-  l.sort((a,b)=>(!!b.pinned-!!a.pinned)||((b.updatedAt||0)-(a.updatedAt||0)));
+  if(noteSort()==='manual')ensurePos();
+  l.sort(noteCmp());
   if(!l.length)return emptyMsg(secById('notes'),ofKind('note').length,'Tippe unten rechts auf „Neue Notiz“, um loszuschreiben.');
-  $('#main').innerHTML='<ul class="list">'+l.map(n=>wrap(n,noteCard(n))).join('')+'</ul>';
+  $('#main').innerHTML='<ul class="list'+(noteSort()==='manual'?' man':'')+'">'+l.map(n=>wrap(n,noteCard(n))).join('')+'</ul>';
 }
 
 /* Zähler */
@@ -1530,14 +1632,14 @@ $('#file').onchange=async e=>{
   for(const i of list){
     const o=items[i.id];let took=false;
     if(!o||(i.updatedAt||0)>(o.updatedAt||0)){items[i.id]=i;took=true}
-    /* Inhalt und Ordner getrennt abgleichen: Beim Ordner zählt, wo zuletzt verschoben wurde. */
-    if(o&&i.kind!=='folder'){
-      const at=x=>+x.folderAt||0,src=at(i)>at(o)?i:o,dst=items[i.id];
-      if(dst!==src&&(at(dst)!==at(src)||dst.folderId!==src.folderId)){
-        if(src.folderId!=null)dst.folderId=src.folderId;else delete dst.folderId;
-        if(src.folderAt!=null)dst.folderAt=src.folderAt;else delete dst.folderAt;
-        if(src===i)took=true;
-      }
+    /* Ordner, Anpinnen und Reihenfolge haben eigene Zeitpunkte: Es gilt jeweils die letzte Änderung, egal welcher Inhalt neuer ist. */
+    if(o)for(const[key,at]of[['folderId','folderAt'],['pinned','pinAt'],['pos','posAt']]){
+      const a=+i[at]||0,b=+o[at]||0,dst=items[i.id];
+      if(a===b)continue;
+      const src=a>b?i:o;if(dst===src)continue;
+      if(src[key]!=null)dst[key]=src[key];else delete dst[key];
+      dst[at]=src[at];
+      if(src===i&&key!=='pos')took=true;
     }
     if(took){if(i.kind==='folder')addedF++;else added++}
   }
@@ -1548,7 +1650,7 @@ $('#file').onchange=async e=>{
 /* ---------- Editor: allgemein ---------- */
 /* Automatisch speichern: alles, was du tippst oder änderst, wird nach einer halben Sekunde gesichert.
    „Zurück“, „Fertig“, die Zurück-Geste des Handys und das Wechseln in eine andere App speichern ebenfalls. */
-let saved=null, savedBody=null, origItem=null, autoT=0, edHist=false, pendingBack=0, editChanged=false;
+let saved=null, savedBody=null, origItem=null, autoT=0, editChanged=false;
 function cleanCopy(d){const c=JSON.parse(JSON.stringify(d));if(c.checklist)c.checklist=c.checklist.filter(x=>x.text.trim());delete c._touched;return c}
 const sigOf=d=>{const c=cleanCopy(d);delete c.updatedAt;return JSON.stringify(c)};
 /* Wie sigOf, aber ohne Ordner: So lässt sich erkennen, ob nur verschoben wurde (dann bleibt das Datum). */
@@ -1581,14 +1683,14 @@ function openEditor(item,fresh){
   origItem=fresh?null:JSON.parse(JSON.stringify(item));
   saved=fresh?null:sigOf(draft);savedBody=fresh?null:bodySig(draft);editChanged=false;
   $('#editor').classList.add('open');
-  if(!edHist){try{history.pushState({kladdeEd:1},'');edHist=true}catch(e){}}
+  syncBack();
   $('#efields').scrollTop=0;
   if(fresh){const f={note:'#nt',dream:'#dtx',contract:'#kt',counter:null}[draft.kind];if(f)setTimeout(()=>{const el=$(f);el&&el.focus()},300)}
 }
 function shutEditor(){
   clearTimeout(autoT);
   $('#editor').classList.remove('open');draft=null;
-  if(edHist){edHist=false;pendingBack++;try{history.back()}catch(e){pendingBack--}}
+  syncBack();
 }
 function closeEditor(){shutEditor();render()}
 function clean(d){if(d.checklist)d.checklist=d.checklist.filter(x=>x.text.trim());delete d._touched;return d}
@@ -1610,17 +1712,58 @@ function finishEdit(){
     else toast('Gespeichert');
   }
 }
+/* ---------- Zurück-Taste ----------
+   Jeder offene Schritt (Ordner, Suche, Auswahl, Editor, Fenster) bekommt einen eigenen Eintrag im Verlauf. „Zurück“ schließt immer nur den obersten.
+   Chrome überspringt Einträge, die ohne Berührung entstehen. Darum entstehen sie beim Öffnen und nicht erst beim Zurückgehen,
+   und beim Gedrückthalten erst nach dem Loslassen. */
+let depth=null,goT=0,syncT=0,held=false;
+const stateDepth=()=>{const st=history.state;return st&&+st.kladde||0};
+const layerCount=()=>document.querySelectorAll('.dlg').length+(draft?1:0)+(sel?1:0)+(q?1:0)+(folderFilter?1:0);
+function closeTop(){
+  const ds=document.querySelectorAll('.dlg'),d=ds[ds.length-1];
+  if(d){const b=d.querySelector('.no');if(b)b.click();else d.remove()}
+  else if(draft)finishEdit();
+  else if(sel){endDrag(false);exitSel()}
+  else if(q){q='';$('#q').value='';$('#q').blur();render()}
+  else if(folderFilter){folderFilter=null;render()}
+}
+function syncBack(){clearTimeout(syncT);syncT=setTimeout(runSync,0)}
+function runSync(){
+  if(depth===null||held||goT)return;
+  const want=layerCount();
+  try{
+    while(depth<want){history.pushState({kladde:depth+1},'');depth++}
+    if(depth>want){
+      /* Falls der Browser nicht antwortet, neu anfangen statt hängen zu bleiben */
+      goT=setTimeout(()=>{goT=0;try{history.replaceState(null,'')}catch(e){}depth=0;syncBack()},1000);
+      history.go(want-depth);
+    }
+  }catch(e){}
+}
+function initBack(){
+  try{history.scrollRestoration='manual'}catch(e){}
+  depth=stateDepth();
+  new MutationObserver(syncBack).observe(document.body,{childList:true});
+  syncBack();
+}
 window.addEventListener('popstate',()=>{
-  if(pendingBack>0){pendingBack--;return}
-  if(draft&&edHist){edHist=false;finishEdit()}
+  if(depth===null)return;
+  const to=stateDepth();
+  if(goT){clearTimeout(goT);goT=0;depth=to;syncBack();return}
+  const back=to<depth;depth=to;
+  if(back)for(let i=0;i<20&&layerCount()>to;i++)closeTop();
+  syncBack();
 });
+document.addEventListener('pointerdown',()=>{held=true},true);
+['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>{held=false;syncBack()},true));
+document.addEventListener('visibilitychange',()=>{held=false;syncBack()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAuto()});
 window.addEventListener('pagehide',flushAuto);
 function removeFromEditor(){const id=draft.id;shutEditor();if(items[id])softDelete(id);else render()}
 const delBtn=()=>isNew?'':`<div class="del-wrap"><button class="btn danger" id="del">${KIND_ONE[draft.kind]} löschen</button></div>`;
 function bindDel(){if(!isNew)$('#del').onclick=removeFromEditor}
 const pinSwitch=()=>`<button class="switch" role="switch" id="pinsw" aria-checked="${!!draft.pinned}"><span>Oben anpinnen</span><i></i></button>`;
-function bindPin(after){$('#pinsw').onclick=()=>{draft.pinned=!draft.pinned;$('#pinsw').setAttribute('aria-checked',draft.pinned);after&&after()}}
+function bindPin(after){$('#pinsw').onclick=()=>{setPin(draft,!draft.pinned);$('#pinsw').setAttribute('aria-checked',draft.pinned);after&&after()}}
 const colorPicker=()=>`<span class="lbl">Farbe</span><div class="picker" role="radiogroup" id="picker"><button class="pick none" role="radio" data-col="" aria-checked="${!draft.color}" aria-label="Keine Farbe">${TICK}</button>${COLORS.map(([c,n])=>`<button class="pick" role="radio" data-col="${c}" style="--c:var(--col-${c})" aria-checked="${draft.color===c}" aria-label="${n}">${TICK}</button>`).join('')}</div>`;
 function bindColor(after){$('#picker').querySelectorAll('.pick').forEach(b=>b.onclick=()=>{if(b.dataset.col)draft.color=b.dataset.col;else delete draft.color;$('#picker').querySelectorAll('.pick').forEach(o=>o.setAttribute('aria-checked',o===b));after&&after()})}
 
@@ -1964,6 +2107,7 @@ let sel=null,lp=null,lpFired=false,selBar=null;
 const SEL_X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const SEL_PAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.6-2-.5-1.2.2-2.5 1.6-2.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/></svg>';
 const SEL_ALL=svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/>',2.2);
+const SEL_PIN=svg('<path d="M9 4h6l-1 6 3.5 3.5h-11L10 10z"/><path d="M12 13.5V20"/>',2.2);
 const SEL_PLURAL=n=>n+(n===1?' Eintrag':' Einträge');
 const visIds=()=>[...document.querySelectorAll('#main .item[data-id]')].filter(e=>!e.closest('.pv')&&!e.closest('.xres')).map(e=>e.dataset.id);
 const canColor=()=>tab==='notes'||tab==='counters';
@@ -1972,22 +2116,36 @@ function drawSelBar(){
   document.body.classList.add('selmode');
   if(!selBar){
     selBar=document.createElement('div');selBar.id='selbar';
-    selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}</button><span class="cnt" aria-live="polite"></span><button data-sa="all">${SEL_ALL}Alle</button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="fol">${FOLDER}Ordner</button><button data-sa="del" class="del">${TRASH}Löschen</button></div>`;
+    selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}</button><span class="cnt" aria-live="polite"></span><button data-sa="all">${SEL_ALL}Alle</button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="pin">${SEL_PIN}<span></span></button><button data-sa="fol">${FOLDER}Ordner</button><button data-sa="del" class="del">${TRASH}Löschen</button></div>`;
     selBar.onclick=e=>{const b=e.target.closest('[data-sa]');if(!b)return;const a=b.dataset.sa;
       if(a==='x')exitSel();
       else if(a==='all'){const v=visIds();if(sel.size===v.length)exitSel();else{sel=new Set(v);markSel()}}
       else if(a==='col')colorSel();
+      else if(a==='pin')pinSel();
       else if(a==='fol')folderSel();
       else if(a==='del')delSel()};
     document.body.appendChild(selBar);
   }
   {const c=selBar.querySelector('.cnt');c.textContent=sel.size;c.setAttribute('aria-label',sel.size+' ausgewählt')}
   selBar.querySelector('[data-sa="col"]').hidden=!canColor();
+  const pb=selBar.querySelector('[data-sa="pin"]');
+  pb.hidden=!canColor();
+  pb.querySelector('span').textContent=allPinned()?'Lösen':'Pinnen';
+  pb.setAttribute('aria-label',allPinned()?'Nicht mehr anpinnen':'Oben anpinnen');
+}
+const allPinned=()=>!!sel&&[...sel].every(id=>items[id]&&items[id].pinned);
+function pinSel(){
+  const on=!allPinned(),ids=[...sel].filter(id=>items[id]&&!!items[id].pinned!==on);
+  sel=null;
+  ids.forEach(id=>setPin(items[id],on));
+  save();render();
+  toast(SEL_PLURAL(ids.length)+(on?' angepinnt':' gelöst'),'Rückgängig',()=>{ids.forEach(id=>{if(items[id])setPin(items[id],!on)});save();render()});
 }
 function markSel(){
   if(sel){const v=new Set(visIds());sel=new Set([...sel].filter(id=>v.has(id)));if(!sel.size)sel=null}
   document.querySelectorAll('#main .item[data-id]').forEach(e=>{const on=!!sel&&sel.has(e.dataset.id)&&!e.closest('.pv');e.classList.toggle('sel',on)});
   drawSelBar();
+  syncBack();
 }
 function enterSel(id){sel=new Set([id]);closeSwipe();try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}markSel()}
 function exitSel(){sel=null;markSel()}
@@ -2067,7 +2225,7 @@ let dg=null;
 function armDrag(id,p,fresh){
   if(!secById(tab)||$('#folders').hidden||!sel||document.querySelector('.dlg'))return;
   if(!fresh){try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}}
-  dg={id,pid:p.pid,x0:p.cx,y0:p.cy,x:p.cx,y:p.cy,on:false,over:null};
+  dg={id,pid:p.pid,x0:p.cx,y0:p.cy,x:p.cx,y:p.cy,on:false,over:null,place:null,msg:''};
 }
 function startDrag(){
   if(!sel||draft||document.querySelector('.dlg')){dg=null;return false}
@@ -2086,19 +2244,64 @@ function startDrag(){
 }
 function drawGhost(){
   const o=dg.over,f=o&&o.dataset.folder?items[o.dataset.folder]:null;
-  const t=!o?dg.label:f?'In „'+f.name+'“':o.dataset.folder===''?'Aus dem Ordner nehmen':'In neuen Ordner';
-  dg.ghost.classList.toggle('hit',!!o);
-  dg.ghost.innerHTML=FOLDER+`<span>${esc(t)}</span>`;
+  const t=!o?dg.msg||dg.label:f?'In „'+f.name+'“':o.dataset.folder===''?'Aus dem Ordner nehmen':'In neuen Ordner';
+  dg.ghost.classList.toggle('hit',!!o||!!dg.place);
+  dg.ghost.innerHTML=(dg.msg?SORT_I:FOLDER)+`<span>${esc(t)}</span>`;
 }
 /* Ordnerzeile oben festhalten, wenn sie weggescrollt ist. Am linken und rechten Rand läuft sie von selbst weiter. */
 function dragEdges(){
   const w=$('#folders');
   w.classList.toggle('float',$('#fwrap').getBoundingClientRect().top<0);
   const r=w.getBoundingClientRect(),EDGE=48;
+  if(canReorder()){
+    /* Oben und unten läuft die Seite weiter, aber erst nach kurzem Warten. So stört es nicht auf dem Weg zu einem Ordner. */
+    const top=Math.max(0,r.bottom),bot=innerHeight-(selBar?selBar.offsetHeight:0),Z=80;
+    const v=dg.y>top&&dg.y<top+Z?dg.y-top-Z:dg.y>bot-Z?Math.min(Z,dg.y-bot+Z):0;
+    if(!v)dg.zone=0;
+    else if(!dg.zone)dg.zone=performance.now();
+    else if(performance.now()-dg.zone>350)window.scrollBy(0,Math.sign(v)*Math.ceil(Math.abs(v)/7));
+  }
   if(dg.y<r.top-24||dg.y>r.bottom+24)return;
   const l=EDGE-(dg.x-r.left),g=EDGE-(r.right-dg.x);
   if(l>0)w.scrollLeft-=Math.ceil(Math.min(l,EDGE)/5);
   else if(g>0)w.scrollLeft+=Math.ceil(Math.min(g,EDGE)/5);
+}
+const canReorder=()=>tab==='notes'&&!q&&noteSort()==='manual';
+/* Stelle zwischen den Karten suchen. Angepinnte und andere Notizen bleiben getrennte Gruppen. */
+function findPlace(){
+  for(const dy of [0,-14,14]){
+    const el=document.elementFromPoint(dg.x,dg.y+dy),c=el&&el.closest('#main .item[data-id]');
+    if(!c)continue;
+    const id=c.dataset.id,t=items[id];
+    if(!t||t.kind!=='note'||dg.ids.includes(id))return null;
+    if(!dg.ids.some(x=>items[x]&&!!items[x].pinned===!!t.pinned))return{no:true};
+    const r=c.getBoundingClientRect();
+    /* Kacheln stehen nebeneinander, in der Liste untereinander */
+    return{el:c,id,after:S.view==='list'?dg.y>r.top+r.height/2:dg.x>r.left+r.width/2};
+  }
+  return null;
+}
+function markPlace(p){
+  const msg=p&&p.no?'Angepinnte bleiben oben':p?'Hierhin':'';
+  if(p&&p.no)p=null;
+  const a=dg.place;
+  if((a&&a.el)===(p&&p.el)&&(a&&a.after)===(p&&p.after)&&msg===dg.msg)return;
+  if(a)a.el.classList.remove('insa','insb');
+  if(p)p.el.classList.add(p.after?'insa':'insb');
+  dg.place=p;dg.msg=msg;drawGhost();
+}
+function reorderNotes(ids,place){
+  ensurePos();
+  const t=items[place.id];sel=null;
+  if(!t){render();return}
+  const seq=allNotes().sort(byPos),mv=new Set(seq.filter(i=>ids.includes(i.id)&&!!i.pinned===!!t.pinned));
+  const next=seq.filter(i=>!mv.has(i));
+  next.splice(next.indexOf(t)+(place.after?1:0),0,...mv);
+  if(next.every((i,k)=>i===seq[k])){render();return}
+  const old=seq.map(i=>[i.id,i.pos]);
+  const put=list=>{const now=Date.now();list.forEach(([id,p])=>{if(items[id]){items[id].pos=p;items[id].posAt=now}});save();render()};
+  put(next.map((i,k)=>[i.id,k]));
+  toast('Reihenfolge geändert','Rückgängig',()=>put(old));
 }
 function dragHit(){
   let t=null;
@@ -2113,6 +2316,7 @@ function dragHit(){
     if(t){t.classList.add('over');try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}}
     dg.over=t;drawGhost();
   }
+  markPlace(!t&&canReorder()?findPlace():null);
   const g=dg.ghost,gw=g.offsetWidth,gh=g.offsetHeight;
   const x=Math.max(8,Math.min(innerWidth-gw-8,dg.x-gw/2)),y=t||dg.y-gh-36<8?dg.y+44:dg.y-gh-36;
   g.style.transform=`translate(${x}px,${y}px)`;
@@ -2123,9 +2327,11 @@ function endDrag(drop){
   cancelAnimationFrame(d.raf);
   d.ghost.remove();
   if(d.over)d.over.classList.remove('over');
+  if(d.place)d.place.el.classList.remove('insa','insb');
   document.body.classList.remove('dragging');
   $('#folders').classList.remove('float');$('#fwrap').style.height='';
   setTimeout(()=>{lpFired=false},350);
+  if(drop&&!d.over&&d.place){reorderNotes(d.ids,d.place);return}
   if(!drop||!d.over)return;
   if('fnew'in d.over.dataset){
     const sec=tab;
@@ -2248,6 +2454,7 @@ function handleShortcut(){
   }
   render();
   handleShortcut();
+  initBack();
   dailySnap();
   setTimeout(checkBackupDue,900);
 })();
