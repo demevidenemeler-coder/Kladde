@@ -17,12 +17,15 @@ npm test
 - `app.spec.mjs` – Notizen speichern, Suche, Papierkorb, Zähler- und Vertragsfristen (mit festem Datum 30.9.2026), Teilen an die Kladde, Netzsperre
 - `backup.spec.mjs` – Sicherung speichern und laden, Verschlüsselung und falsches Passwort, Zusammenführen, Schadcode in Sicherungsdateien, kaputte Dateien
 - `more.spec.mjs` – Träume (Stimmung, Symbole, Statistik, Filter), Checklisten, Zähler neu starten und Verlauf bisheriger Serien, Kasten „Heute und die nächsten Tage“, Kalenderdatei (Erinnerungen, Maskierung, Zeilenumbruch), Einstellungen (Farbmodus, Bereiche, Startbereich, Papierkorb-Frist)
+- `select.spec.mjs` – Mehrfachauswahl: gedrückt halten, Alle, Farbe, Löschen mit Rückgängig, Bereichswechsel
+- `folders.spec.mjs` – Ordner: anlegen, umbenennen, löschen, verschieben (Auswahl und Editor, Datum bleibt), Suche, Filter, Papierkorb, Sicherung mit und ohne Passwort, Zusammenführen, Schadcode
+- `drag.spec.mjs` – Ziehen in Ordner: mit Maus und nachgebildeten Fingerberührungen, mehrere Karten, Abbrechen, Scrollen und Wischen bleiben unverändert
 - `offline.spec.mjs` – App ohne Internet, geänderte Dateien kommen auch ohne neue Versionsnummer an
 - `files.spec.mjs` – Versionsnummern in `index.html` und `sw.js` gleich, Offline-Liste vollständig, Manifest, Netzsperre-Regeln
 
 ## Versionsnummer
 
-Steht an zwei Stellen und muss gleich sein: `const VERSION='15'` in `index.html` und `const VERSION = 'kladde-v15'` in `sw.js`. Ein Test schlägt fehl, wenn sie auseinanderlaufen.
+Steht an zwei Stellen und muss gleich sein: `const VERSION='18'` in `index.html` und `const VERSION = 'kladde-v18'` in `sw.js`. Ein Test schlägt fehl, wenn sie auseinanderlaufen.
 
 Vergessenes Hochzählen ist nicht mehr schlimm: Die Seite kommt immer frisch aus dem Netz, Icons, Schriften und Manifest werden im Hintergrund aktualisiert. Hochzählen räumt nur alte Offline-Speicher auf.
 

@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Fest eingestellt: Die Playwright-Version aus package.json kennt Ubuntu nur bis 24.04. Bei einem Wechsel beides zusammen anheben.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
