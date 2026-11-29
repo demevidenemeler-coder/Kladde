@@ -21,7 +21,7 @@ npm test
 - `folders.spec.mjs` – Ordner: anlegen, umbenennen, löschen, verschieben (Auswahl und Editor, Datum bleibt), Suche, Filter, Papierkorb, Sicherung mit und ohne Passwort, Zusammenführen, Schadcode
 - `drag.spec.mjs` – Ziehen in Ordner: mit Maus und nachgebildeten Fingerberührungen, mehrere Karten, Abbrechen, Scrollen und Wischen bleiben unverändert
 - `back.spec.mjs` – Zurück-Taste: schließt nur den obersten Schritt (Fenster, Notiz, Auswahl, Suche, Ordner), keine überflüssigen Schritte
-- `sort.spec.mjs` – Mehrere anpinnen, Ordner sortieren, Notizen sortieren (Titel, eigene Reihenfolge mit Maus und Finger), Zusammenführen
+- `sort.spec.mjs` – Anpinnen mit der Nadel auf der Karte (nichts verdeckt, nicht beim Auswählen), Ordner sortieren, Notizen sortieren (Titel, eigene Reihenfolge mit Maus und Finger), Zusammenführen
 - `lists.spec.mjs` – Checklisten (erledigte unten, verschieben, Rückgängig), Notizen kopieren, Vorlagen (auch Sicherung und Schadcode), Ziele bei Zählern
 - `archive.spec.mjs` – Archiv (archivieren, zurückholen, zählt nirgends mit, Sicherung), Suche (Treffer markieren, mehrere Wörter, Sonderzeichen, Schadcode), „Suche eingrenzen“
 - `dates.spec.mjs` – Notizen mit Datum (Karte, „Heute und die nächsten Tage“, Kalenderdatei nur mit Titel, Sicherung und Schadcode), eigene Reihenfolge bei Zählern, Träumen und Verträgen

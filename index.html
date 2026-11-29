@@ -518,6 +518,20 @@ html[data-view="tiles"] .item .due{order:2}
 .dlg .ewin .del-wrap{margin-top:0;padding-top:0;border:0}
 .dlg .ewin #chosen:not(:empty){margin-top:10px}
 
+/* ===== Nadel unten rechts auf der Karte ===== */
+.haspin{position:relative}
+.cpin{position:absolute;right:0;bottom:0;width:44px;height:44px;display:grid;place-items:center;border-radius:14px;color:var(--muted)}
+.cpin svg{width:20px;height:20px;opacity:.5}
+.cpin:active{background:var(--ink-weak)}
+.cpin[aria-pressed="true"]{color:var(--ink)}
+.cpin[aria-pressed="true"] svg{opacity:1;fill:currentColor}
+/* Liste: rechts einen Streifen freihalten. Kacheln: Nur die unterste Zeile macht Platz. */
+html[data-view="list"] .haspin{padding-right:48px;min-height:60px}
+html[data-view="tiles"] .haspin .date,html[data-view="tiles"] .counter.haspin .num span{padding-right:30px}
+/* Beim Auswählen wird nicht angepinnt. Angepinnte bleiben erkennbar. */
+body.selmode .cpin{pointer-events:none}
+body.selmode .cpin[aria-pressed="false"]{visibility:hidden}
+
 /* ===== Optionen in Gruppen ===== */
 .panel .gh{margin:-16px}
 .gh button{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 16px;text-align:left;border-radius:14px}
@@ -583,7 +597,7 @@ mark{background:#FFE066;color:#161A26;border-radius:3px;padding:0 1px;margin:0 -
 
 <script>
 (function(){
-const VERSION='24';
+const VERSION='25';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1456,6 +1470,15 @@ function emptyMsg(sec,any,text){
     :`<div class="empty"><strong>Noch keine ${sec.many}</strong><p>${text}</p></div>`;
 }
 
+/* Nadel unten rechts auf Notizen und Zählern */
+const pinBtn=i=>`<button class="cpin" data-pin="${esc(i.id)}" aria-pressed="${!!i.pinned}" aria-label="Oben anpinnen" title="${i.pinned?'Nicht mehr anpinnen':'Oben anpinnen'}">${SEL_PIN}</button>`;
+function togglePin(id){
+  const i=items[id];if(!i||i.deletedAt)return;
+  const on=!i.pinned,put=v=>{if(items[id]){setPin(items[id],v);save();render()}};
+  put(on);
+  toast(on?'Angepinnt':'Nicht mehr angepinnt','Rückgängig',()=>put(!on));
+}
+
 /* Notizen */
 function noteCard(n){
   const body=(n.body||'').trim();
@@ -1466,11 +1489,11 @@ function noteCard(n){
   const cl=[...pts.filter(x=>!x.done),...pts.filter(x=>x.done)].sort((a,b)=>found(b)-found(a));
   const done=cl.filter(x=>x.done).length;
   const wc=wordCount(body);
-  return `<div class="item" data-id="${esc(n.id)}"${colorAttr(n.color)} role="button" tabindex="0"><div class="row"><h3>${n.pinned?PIN:''}${esc(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short'})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
+  return `<div class="item haspin" data-id="${esc(n.id)}"${colorAttr(n.color)} role="button" tabindex="0"><div class="row"><h3>${esc(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short'})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
     ${dueLine(n)}
     ${prev?`<p class="preview">${esc(searchPrev(prev))}</p>`:''}
     ${cl.length?`<div class="cl"><div class="prog">${done} von ${cl.length} erledigt</div>${cl.slice(0,5).map(x=>`<button class="cli" role="checkbox" aria-checked="${!!x.done}" data-note="${esc(n.id)}" data-check="${esc(x.id)}"><span class="ck">${TICK}</span><span class="t">${esc(x.text)}</span></button>`).join('')}${cl.length>5?`<div class="more">+ ${cl.length-5} weitere</div>`:''}</div>`:''}
-    ${(n.tags||[]).length?`<div class="tags">${n.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:''}${folderTag(n)}</div>`;
+    ${(n.tags||[]).length?`<div class="tags">${n.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:''}${folderTag(n)}${pinBtn(n)}</div>`;
 }
 function renderNotes(){
   let l=inFolder(viewKind('note')).filter(hit);
@@ -1483,16 +1506,16 @@ function renderNotes(){
 }
 
 /* Zähler */
-function counterCard(c){
+function counterCard(c,pv){
   const r=calc(c);
-  return `<div class="item counter" data-id="${esc(c.id)}" data-tone="${r.tone}"${colorAttr(c.color)} role="button" tabindex="0"><div class="info"><h3>${c.pinned?PIN:''}${esc(c.title||'Ohne Namen')}</h3>
+  return `<div class="item counter${pv?'':' haspin'}" data-id="${esc(c.id)}" data-tone="${r.tone}"${colorAttr(c.color)} role="button" tabindex="0"><div class="info"><h3>${pv&&c.pinned?PIN:''}${esc(c.title||'Ohne Namen')}</h3>
     <div class="when">${esc(r.when)}</div>${r.extra?`<div class="extra">${esc(r.extra)}</div>`:''}
     ${r.best?`<div class="extra">${esc(r.best)}</div>`:''}
     ${r.next?`<div class="extra">${esc(r.next)}</div>`:''}
     ${r.goal?`<div class="goal"><div class="gbar"><i style="width:${r.goal.pct}%"></i></div>${r.goal.left>0?`Ziel: ${r.num} von ${r.goal.n} ${r.goal.n===1?'Tag':'Tagen'}`:`Ziel geschafft: ${r.goal.n} ${T(r.goal.n)}`}</div>`:''}
     ${r.badge?`<span class="badge">${esc(r.badge)}</span>`:''}
     ${c.note?`<p class="preview">${esc(c.note)}</p>`:''}${folderTag(c)}</div>
-    <div class="num"><b>${r.num}</b><span>${esc(r.unit)}</span></div></div>`;
+    <div class="num"><b>${r.num}</b><span>${esc(r.unit)}</span></div>${pv?'':pinBtn(c)}</div>`;
 }
 function manList(l,card){
   ensurePos(l[0].kind);
@@ -2532,7 +2555,7 @@ function historyBox(){
     ${h.slice(0,5).map(row).join('')}
     ${h.length>5?`<details><summary>${h.length-5} ältere anzeigen</summary>${h.slice(5).map(row).join('')}</details>`:''}</div>`;
 }
-function cpv(){$('#pv').innerHTML='<li>'+counterCard({...draft,title:draft.title||'Ohne Namen'})+'</li>';streakBox();calBox()}
+function cpv(){$('#pv').innerHTML='<li>'+counterCard({...draft,title:draft.title||'Ohne Namen'},true)+'</li>';streakBox();calBox()}
 
 /* ---------- Editor: Traum ---------- */
 function dreamForm(){
@@ -2667,6 +2690,8 @@ $('#main').onclick=e=>{
   const xm=e.target.closest('[data-xtab]');if(xm){tab=xm.dataset.xtab;folderFilter=null;colorFilter=null;tagFilter=null;try{localStorage.setItem(LST,tab)}catch(_){}render();window.scrollTo(0,0);return}
   const sf=e.target.closest('[data-symf]');
   if(sf){tagFilter=sf.dataset.symf;render();return}
+  const p=e.target.closest('[data-pin]');
+  if(p){togglePin(p.dataset.pin);return}
   const c=e.target.closest('[data-check]');
   if(c){const n=items[c.dataset.note];const x=n&&(n.checklist||[]).find(y=>y.id===c.dataset.check);if(x){x.done=!x.done;touch(n);render()}return}
   const b=e.target.closest('.item[data-id]');if(b&&!b.closest('.pv'))openById(b.dataset.id);
@@ -2689,11 +2714,10 @@ function drawSelBar(){
   all.innerHTML=SEL_ALL+`<span>${sel.size===visIds().length?'Alle abwählen':'Alle auswählen'}</span>`;
   if(!selBar){
     selBar=document.createElement('div');selBar.id='selbar';
-    selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}<span class="cnt" aria-live="polite"></span></button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="pin">${SEL_PIN}<span></span></button><button data-sa="fol">${FOLDER}Ordner</button><button data-sa="arch">${ARCH}<span></span></button><button data-sa="del" class="del">${TRASH}Löschen</button></div>`;
+    selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}<span class="cnt" aria-live="polite"></span></button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="fol">${FOLDER}Ordner</button><button data-sa="arch">${ARCH}<span></span></button><button data-sa="del" class="del">${TRASH}Löschen</button></div>`;
     selBar.onclick=e=>{const b=e.target.closest('[data-sa]');if(!b)return;const a=b.dataset.sa;
       if(a==='x')exitSel();
       else if(a==='col')colorSel();
-      else if(a==='pin')pinSel();
       else if(a==='fol')folderSel();
       else if(a==='arch')archive([...sel],!allArchived());
       else if(a==='del')delSel()};
@@ -2701,16 +2725,11 @@ function drawSelBar(){
   }
   {const c=selBar.querySelector('.cnt');c.textContent=sel.size;c.setAttribute('aria-label',sel.size+' ausgewählt')}
   selBar.querySelector('[data-sa="col"]').hidden=!canColor();
-  const pb=selBar.querySelector('[data-sa="pin"]');
-  pb.hidden=!canColor();
-  pb.querySelector('span').textContent=allPinned()?'Lösen':'Pinnen';
-  pb.setAttribute('aria-label',allPinned()?'Nicht mehr anpinnen':'Oben anpinnen');
   const ab=selBar.querySelector('[data-sa="arch"]');
   ab.querySelector('span').textContent=allArchived()?'Holen':'Archiv';
   ab.setAttribute('aria-label',allArchived()?'Aus dem Archiv zurückholen':'Ins Archiv verschieben');
 }
 $('#selall').onclick=()=>{if(!sel)return;const v=visIds();if(sel.size===v.length)exitSel();else{sel=new Set(v);markSel()}};
-const allPinned=()=>!!sel&&[...sel].every(id=>items[id]&&items[id].pinned);
 function setArch(i,on){if(on)i.archived=true;else delete i.archived;i.archAt=Date.now()}
 function archive(ids,on){
   const list=ids.filter(id=>items[id]&&!items[id].deletedAt&&!!items[id].archived!==on);
@@ -2725,13 +2744,6 @@ function archiveFromEditor(){
   const id=draft.id,on=!draft.archived;
   shutEditor();
   if(items[id])archive([id],on);else render();
-}
-function pinSel(){
-  const on=!allPinned(),ids=[...sel].filter(id=>items[id]&&!!items[id].pinned!==on);
-  sel=null;
-  ids.forEach(id=>setPin(items[id],on));
-  save();render();
-  toast(SEL_PLURAL(ids.length)+(on?' angepinnt':' gelöst'),'Rückgängig',()=>{ids.forEach(id=>{if(items[id])setPin(items[id],!on)});save();render()});
 }
 function markSel(){
   if(sel){const v=new Set(visIds());sel=new Set([...sel].filter(id=>v.has(id)));if(!sel.size)sel=null}

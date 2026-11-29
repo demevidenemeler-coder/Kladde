@@ -1,4 +1,4 @@
-// Anpinnen in der Auswahl, Ordner sortieren, Notizen sortieren.
+// Anpinnen mit der Nadel auf der Karte, Ordner sortieren, Notizen sortieren.
 import { test, expect, seed, tab, TODAY } from './helpers.mjs';
 
 const OLD = new Date('2026-03-05T10:00:00+01:00').getTime();
@@ -37,44 +37,155 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(t => localStorage.setItem('kladde.lastBackup', String(t)), TODAY.getTime());
 });
 
-test.describe('Anpinnen', () => {
-  test('Mehrere anpinnen, rückgängig machen und lösen, Datum bleibt', async ({ page }) => {
+const pin = (page, id) => card(page, id).locator('.cpin');
+
+test.describe('Anpinnen mit der Nadel auf der Karte', () => {
+  const DREAM = { id: 'd1', kind: 'dream', title: 'Fliegen', date: '2026-09-01', text: '', symbols: [] };
+  const CONTRACT = { id: 'k1', kind: 'contract', title: 'Handy', cost: '10', interval: 'month', cat: 'phone', start: '2025-02-01', minTerm: 24, renewal: 'monthly', noticeN: 1, noticeU: 'months' };
+  const counter = (id, title, extra = {}) => ({ id, kind: 'counter', title, date: '2026-12-01', mode: 'until', note: '', ...extra });
+
+  test('Anpinnen, rückgängig machen und lösen: Karte bleibt zu, Datum bleibt, auch nach dem Neuladen', async ({ page }) => {
     await seed(page, FOUR);
-    await hold(page, 'n3');
-    await page.mouse.up();
-    await settle(page);
-    await card(page, 'n4').click();
-    await page.locator('#selbar [data-sa="pin"]').click();
-    await expect(page.locator('.toast')).toContainText('2 Einträge angepinnt');
-    await order(page).toBe('n3 n4 n1 n2');
+    await expect(pin(page, 'n3')).toHaveAttribute('aria-pressed', 'false');
+    await pin(page, 'n3').click();
+    await expect(page.locator('.toast')).toContainText('Angepinnt');
+    await expect(page.locator('#editor')).not.toHaveClass(/\bopen\b/);
+    await order(page).toBe('n3 n1 n2 n4');
+    await expect(pin(page, 'n3')).toHaveAttribute('aria-pressed', 'true');
     expect((await stored(page)).n3).toMatchObject({ pinned: true, updatedAt: OLD + 2 });
     await page.locator('.toast').getByText('Rückgängig').click();
     await order(page).toBe('n1 n2 n3 n4');
 
-    await hold(page, 'n4');
-    await page.mouse.up();
-    await page.locator('#selbar [data-sa="pin"]').click();
+    await pin(page, 'n4').click();
     await order(page).toBe('n4 n1 n2 n3');
-    await hold(page, 'n4');
-    await page.mouse.up();
-    await expect(page.locator('#selbar [data-sa="pin"]')).toHaveText('Lösen');
-    await page.locator('#selbar [data-sa="pin"]').click();
+    await page.reload();
+    await order(page).toBe('n4 n1 n2 n3');
+    await pin(page, 'n4').click();
+    await expect(page.locator('.toast')).toContainText('Nicht mehr angepinnt');
+    await order(page).toBe('n1 n2 n3 n4');
+    await page.locator('.toast').getByText('Rückgängig').click();
+    await order(page).toBe('n4 n1 n2 n3');
+    expect((await stored(page)).n4.updatedAt).toBe(OLD + 1);
+  });
+
+  test('Eigene Reihenfolge, Liste und Tastatur: Nach dem Lösen steht die Karte wieder an ihrem Platz', async ({ page }) => {
+    await seed(page, FOUR);
+    await setSort(page, 'manual');
+    await page.locator('#vt').click();
+    await pin(page, 'n3').focus();
+    await page.keyboard.press('Enter');
+    await order(page).toBe('n3 n1 n2 n4');
+    await expect(page.locator('#editor')).not.toHaveClass(/\bopen\b/);
+    await pin(page, 'n3').click();
     await order(page).toBe('n1 n2 n3 n4');
   });
 
-  test('Nur bei Notizen und Zählern, Leiste passt auf schmale Handys', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
-    await seed(page, [...FOUR, { id: 'd1', kind: 'dream', title: 'Fliegen', date: '2026-09-01', text: '', symbols: [] }]);
-    await hold(page, 'n1');
+  test('Zähler haben die Nadel auch, Träume und Verträge nicht', async ({ page }) => {
+    await seed(page, [counter('c1', 'Urlaub'), counter('c2', 'Prüfung', { date: '2026-11-01' }), DREAM, CONTRACT]);
+    await tab(page, 'Zähler').click();
+    await order(page).toBe('c2 c1');
+    await pin(page, 'c1').click();
+    await order(page).toBe('c1 c2');
+    await expect(page.locator('#main .group').first()).toHaveText('Angepinnt');
+    // Die Vorschau im Zähler zeigt das Zeichen, aber keinen Knopf.
+    await card(page, 'c1').locator('h3').click();
+    await expect(page.locator('#pv .pin')).toBeVisible();
+    await expect(page.locator('#pv .cpin')).toHaveCount(0);
+    await page.locator('#save').click();
+    for (const [name, id] of [['Träume', 'd1'], ['Verträge', 'k1']]) {
+      await tab(page, name).click();
+      await expect(card(page, id)).toBeVisible();
+      await expect(page.locator('.cpin')).toHaveCount(0);
+    }
+  });
+
+  test('Beim Auswählen: kein „Pinnen“ in der Leiste, ein Tipp auf die Nadel wählt nur die Karte aus', async ({ page }) => {
+    for (const view of ['tiles', 'list']) {
+      await seed(page, FOUR.map(n => (n.id === 'n1' ? { ...n, pinned: true } : n)));
+      if (view === 'list') await page.locator('#vt').click();
+      await hold(page, 'n2');
+      await page.mouse.up();
+      await settle(page);
+      await expect(page.locator('#selbar [data-sa="pin"]')).toHaveCount(0);
+      await expect(pin(page, 'n1')).toBeVisible();
+      await expect(pin(page, 'n3')).toBeHidden();
+      for (const [id, n] of [['n1', '2'], ['n3', '3']]) {
+        const r = await card(page, id).boundingBox();
+        await page.mouse.click(r.x + r.width - 22, r.y + r.height - 22);
+        await expect(page.locator('#selbar .cnt')).toHaveText(n);
+      }
+      const s = await stored(page);
+      expect([!!s.n1.pinned, !!s.n2.pinned, !!s.n3.pinned]).toEqual([true, false, false]);
+      await page.locator('#selbar [data-sa="x"]').click();
+      await expect(pin(page, 'n3')).toBeVisible();
+    }
+  });
+
+  test('Gedrückt halten auf der Nadel startet die Auswahl und pinnt nicht an', async ({ page }) => {
+    await seed(page, FOUR);
+    const r = await pin(page, 'n2').boundingBox();
+    await page.mouse.move(r.x + 22, r.y + 22);
+    await page.mouse.down();
+    await expect(page.locator('#selbar')).toBeVisible();
     await page.mouse.up();
-    await expect(page.locator('#selbar [data-sa="pin"]')).toBeVisible();
-    for (const b of await page.locator('#selbar button').all()) await expect(b).toBeInViewport({ ratio: 1 });
-    expect(await page.locator('#selbar .in').evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
-    await page.locator('#selbar [data-sa="x"]').click();
-    await tab(page, 'Träume').click();
-    await hold(page, 'd1');
-    await page.mouse.up();
-    await expect(page.locator('#selbar [data-sa="pin"]')).toBeHidden();
+    await settle(page);
+    await expect(page.locator('#selbar .cnt')).toHaveText('1');
+    expect((await stored(page)).n2.pinned).toBeFalsy();
+  });
+
+  test('Die Nadel verdeckt nichts, auch auf schmalen Handys und mit großer Schrift', async ({ page }) => {
+    const long = 'Ein längerer Beispieltext, der bis an den rechten Rand reicht und mehrere Zeilen braucht. '.repeat(4);
+    await seed(page, [
+      note('n1', 'Nur Titel', { body: '', html: '' }),
+      note('n2', 'Langer Text', { body: long, html: '<div>' + long + '</div>' }),
+      note('n3', 'Ein langer Titel über mehrere Zeilen, der auch etwas Platz braucht', { body: '', html: '', pinned: true }),
+      note('n4', 'Alles', { color: 'blue', due: '2026-12-24', folderId: 'f1', tags: ['Wohnung', 'Wichtig', 'Donaudampfschifffahrt'], checklist: [1, 2, 3, 4, 5, 6].map(k => ({ id: 'p' + k, text: 'Ein Punkt mit etwas mehr Text ' + k, done: k > 4 })) }),
+      folder('f1', 'Ein ziemlich langer Ordnername'),
+      counter('c1', 'Geburt', { date: '1960-05-01', mode: 'since', color: 'pink' }),
+      counter('c2', 'Nichtraucher', { date: '2024-03-01', mode: 'since', goal: 2000, note: long }),
+      counter('c3', 'Kurz', { date: '2026-10-01', pinned: true }),
+      counter('c4', 'Hochzeitstag', { date: '2015-06-20', mode: 'yearly' }),
+    ]);
+    const check = () => page.evaluate(() => {
+      const out = [];
+      for (const c of document.querySelectorAll('#main .haspin')) {
+        const btn = c.querySelector('.cpin'), p = btn.querySelector('svg').getBoundingClientRect(), full = btn.getBoundingClientRect();
+        if (full.width < 44 || full.height < 44) out.push(c.dataset.id + ' zu klein');
+        const hit = r => r.width > 0 && r.height > 0 && r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top;
+        const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+        while (w.nextNode()) {
+          const n = w.currentNode, el = n.parentElement;
+          if (!n.textContent.trim() || btn.contains(n)) continue;
+          // Abgeschnittener Text zählt nur so weit, wie er zu sehen ist. Bei der großen Zahl zählt die Zeilenhöhe,
+          // weil Ziffern nicht unter die Grundlinie reichen.
+          let clip = el;
+          while (clip !== c && getComputedStyle(clip).overflow === 'visible') clip = clip.parentElement;
+          const k = clip.getBoundingClientRect(), g = document.createRange();
+          g.selectNodeContents(n);
+          for (const r of g.getClientRects()) {
+            const v = new DOMRect(r.left, r.top, Math.min(r.right, k.right) - r.left, Math.min(r.bottom, k.bottom, el.matches('.num b') ? el.getBoundingClientRect().bottom : Infinity) - r.top);
+            if (hit(v)) out.push(c.dataset.id + ': ' + n.textContent.trim().slice(0, 25));
+          }
+        }
+        for (const e of c.querySelectorAll('.cli .ck,.tag,.gbar,.badge')) if (e.offsetParent && hit(e.getBoundingClientRect())) out.push(c.dataset.id + ' ' + e.className);
+      }
+      if (document.documentElement.scrollWidth > innerWidth) out.push('Seite zu breit ' + document.documentElement.scrollWidth);
+      return out;
+    });
+    for (const view of ['tiles', 'list']) {
+      for (const name of ['Notizen', 'Zähler']) {
+        await tab(page, name).click();
+        for (const width of [320, 360, 412]) {
+          await page.setViewportSize({ width, height: 740 });
+          for (const fs of ['1', '1.3']) {
+            await page.evaluate(v => document.documentElement.style.setProperty('--fs', v), fs);
+            expect(await page.locator('#main .haspin').count()).toBe(4);
+            expect(await check(), [view, name, width, fs].join(' ')).toEqual([]);
+          }
+        }
+      }
+      if (view === 'tiles') await page.locator('#vt').click();
+    }
   });
 });
 
