@@ -634,7 +634,7 @@ body.dragging .fchip[data-lock]{display:none}
 
 <script>
 (function(){
-const VERSION='30';
+const VERSION='31';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -684,7 +684,10 @@ const lockedIds=()=>Object.keys(items).filter(id=>isLocked(items[id]));
 const get=id=>secret[id]||(isLocked(items[id])?undefined:items[id]);
 /* Einziger Weg, einen Eintrag zu speichern: Gesperrtes wird immer verschlüsselt und nie durch eine lesbare Fassung ersetzt */
 function put(it,sec){
-  if(sec||secret[it.id]){vPut(it);return}
+  const cur=items[it.id];
+  /* Steht er gespeichert lesbar da, wurde er in einem anderen Fenster entsperrt */
+  if(cur&&!isLocked(cur)){if(secret[it.id]){delete secret[it.id];vGen++}}
+  else if(sec||secret[it.id]){vPut(it);return}
   if(isLocked(items[it.id])||it.id===VID)return;
   items[it.id]=it;save();
 }
@@ -692,20 +695,193 @@ function put(it,sec){
 let ready=false, savedAt=0, idbBroken=false, writeChain=Promise.resolve();
 const MIRROR_MAX=3500000;
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
-function parseStore(s){try{const o=JSON.parse(s);return o&&o.items&&typeof o.items==='object'&&!Array.isArray(o.items)?{items:o.items,savedAt:+o.savedAt||0}:null}catch(e){return null}}
+function parseStore(s){try{const o=JSON.parse(s);return o&&o.items&&typeof o.items==='object'&&!Array.isArray(o.items)?{items:o.items,savedAt:+o.savedAt||0,ch:Array.isArray(o.ch)?o.ch.filter(x=>typeof x==='string'):null}:null}catch(e){return null}}
+/* Mehrere Fenster können gleichzeitig offen sein. Darum schreibt keines einfach seinen ganzen Stand:
+   Es liest den gespeicherten Stand, fügt nur seine eigenen Änderungen ein und schreibt das Ergebnis, alles in einem Schritt.
+   base ist der Stand, den dieses Fenster zuletzt gelesen oder geschrieben hat (Text je Eintrag). Was davon abweicht, hat es selbst geändert.
+   Im Spiegel nennt ch die Einträge, die noch nicht sicher im Hauptspeicher sind. Beim nächsten Start werden nur sie übernommen. */
+let base=new Map(), lastRaw=null, lastLs=null, queued=0, news=new Set(), again=[], newsChain=Promise.resolve();
+const chIds=new Set();
+const textsOf=o=>{const m=new Map();for(const k of Object.keys(o))if(k!=='__proto__')m.set(k,JSON.stringify(o[k]));return m};
+const fromText=t=>t===undefined?undefined:JSON.parse(t);
+const vidOf=v=>okVault(v)?v.vid:'';
+const storeText=(texts,at,ch)=>'{'+(ch&&ch.length?'"ch":'+JSON.stringify(ch)+',':'')+'"items":{'+[...texts].map(([k,v])=>JSON.stringify(k)+':'+v).join(',')+'},"savedAt":'+at+'}';
+const changedIds=cur=>[...new Set([...base.keys(),...cur.keys()])].filter(id=>base.get(id)!==cur.get(id));
+/* Ordner, Anpinnen, Reihenfolge und Archiv haben eigene Zeitpunkte: Es gilt jeweils die letzte Änderung, egal welcher Inhalt neuer ist.
+   o ist der bisherige Eintrag, i der andere, res einer von beiden oder eine Kopie. Rückgabe: true, wenn aus i etwas Sichtbares dazukam */
+function mixMeta(res,o,i){
+  let took=false;
+  for(const[key,at]of[['folderId','folderAt'],['pinned','pinAt'],['pos','posAt'],['archived','archAt']]){
+    const a=+i[at]||0,b=+o[at]||0;
+    if(a===b)continue;
+    const src=a>b?i:o;if(res===src)continue;
+    if(src[key]!=null)res[key]=src[key];else delete res[key];
+    res[at]=src[at];
+    if(src===i&&key!=='pos')took=true;
+  }
+  return took;
+}
+/* Derselbe Eintrag wurde in zwei Fenstern geändert: m ist die eigene Fassung, t die gespeicherte */
+function blend(m,t){
+  const r={...((t.updatedAt||0)>(m.updatedAt||0)?t:m)},l=Math.max(+m.lockAt||0,+t.lockAt||0);
+  mixMeta(r,m,t);
+  if(l)r.lockAt=l;
+  return r;
+}
+function clash(m,t){
+  /* Gelöscht und gleichzeitig geändert: Die Änderung bleibt */
+  if(!isObj(m))return t;
+  if(!isObj(t))return m;
+  /* Gesperrtes wird nie durch eine lesbare Fassung ersetzt */
+  if(isLocked(t))return isLocked(m)?m:t;
+  if(isLocked(m)){again.push(t);return m}
+  return blend(m,t);
+}
+/* Der Schlüssel von „Gesperrt“. Passwort und Code können in zwei Fenstern getrennt geändert worden sein. b ist der gemeinsame alte Stand. */
+function mixVault(b,m,t){
+  if(!okVault(m))return t;
+  if(!okVault(t))return t===undefined&&vidOf(b)===m.vid?t:m;
+  if(m.vid!==t.vid)return vidOf(b)===t.vid?m:t;
+  const r={...((m.updatedAt||0)>=(t.updatedAt||0)?m:t)};
+  if(vidOf(b)===m.vid)for(const k of['pw','rc']){
+    const x=JSON.stringify(b[k]);
+    if(JSON.stringify(m[k])===x)r[k]=t[k];else if(JSON.stringify(t[k])===x)r[k]=m[k];
+  }
+  return r;
+}
+/* Führt den gespeicherten Stand mit dem dieses Fensters zusammen, ohne Warten dazwischen. Ändert items und gibt zurück, was gespeichert gehört. */
+function mergeIn(raw){
+  const cur=textsOf(items),own=changedIds(cur),p=raw===lastRaw?null:parseStore(raw);
+  let same=!own.length;
+  if(p){
+    const th=textsOf(p.items);
+    const set=(id,t)=>{
+      if(t===cur.get(id))return;
+      if(t===undefined){cur.delete(id);delete items[id]}else{cur.set(id,t);items[id]=JSON.parse(t)}
+      news.add(id);
+    };
+    const ids=new Set([...base.keys(),...cur.keys(),...th.keys()]);ids.delete(VID);
+    const bv=base.get(VID),mv=cur.get(VID),tv=th.get(VID),myVid=vidOf(fromText(mv)),thVid=vidOf(fromText(tv));
+    let v=mv;
+    if(mv!==tv){
+      /* Kam woanders gerade etwas Gesperrtes dazu, darf der passende Schlüssel nicht verschwinden */
+      const lockedNew=()=>thVid&&thVid!==myVid&&[...ids].some(id=>{
+        const t=th.get(id);if(t===undefined||t===base.get(id)||t===cur.get(id))return false;
+        const o=JSON.parse(t);return isLocked(o)&&o.vid===thVid;
+      });
+      if(mv===bv||lockedNew())v=tv;
+      else if(tv!==bv){const x=mixVault(fromText(bv),fromText(mv),fromText(tv));v=x===undefined?x:JSON.stringify(x)}
+    }
+    const vid=vidOf(fromText(v));
+    for(const id of ids){
+      const b=base.get(id),m=cur.get(id),t=th.get(id);
+      if(m===t)continue;
+      if(m===b){set(id,t);continue}
+      const mine=fromText(m);
+      /* Mit einem Schlüssel gesperrt, der nicht mehr gilt: Das ließe sich nie mehr öffnen */
+      if(vid!==myVid&&isLocked(mine)&&mine.vid!==vid){set(id,t);continue}
+      if(t!==b){const x=clash(mine,fromText(t));set(id,x===undefined?x:JSON.stringify(x))}
+    }
+    set(VID,v);
+    same=cur.size===th.size&&[...cur].every(([id,t])=>th.get(id)===t);
+  }
+  const at=same?(p?p.savedAt:savedAt):Math.max(Date.now(),savedAt+1,p?p.savedAt+1:0);
+  if(idbBroken){own.forEach(id=>chIds.add(id));if(p&&p.ch)p.ch.forEach(id=>chIds.add(id))}
+  return{json:same?raw:storeText(cur,at,idbBroken?[...chIds]:null),cur,at,wrote:!same};
+}
+function merged(r){base=r.cur;lastRaw=r.json;savedAt=r.at}
+/* Lesen, zusammenführen und schreiben in einem Schritt: Andere Fenster kommen nie dazwischen */
+const dbMerge=()=>idb().then(db=>new Promise((res,rej)=>{
+  const t=db.transaction('data','readwrite'),st=t.objectStore('data');let r=null;
+  const q=st.get('main');
+  q.onsuccess=()=>{try{r=mergeIn(q.result==null?null:q.result);if(r.wrote)st.put(r.json,'main')}catch(e){t.abort()}};
+  t.oncomplete=()=>{merged(r);if(r.wrote)tell();res(r)};
+  t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('abort'));
+}));
+/* Ohne Hauptspeicher bleibt nur der Spiegel */
+function lsMerge(){
+  try{
+    const raw=localStorage.getItem(LS),r=mergeIn(raw);
+    if(r.wrote){if(r.json.length>=MIRROR_MAX)return false;localStorage.setItem(LS,r.json)}
+    merged(r);lastLs=r.json;return true;
+  }catch(e){return false}
+}
+/* Nach dem Schreiben steht im Spiegel dasselbe wie im Hauptspeicher. So bleibt dort auch nichts Lesbares von inzwischen Gesperrtem. */
+function mirror(json){
+  if(json==null)return;
+  try{
+    const now=localStorage.getItem(LS);
+    /* Ein anderes Fenster speichert gerade und räumt danach selbst auf */
+    if(now!=null&&now!==lastLs&&now.startsWith('{"ch"'))return;
+    if(json.length<MIRROR_MAX){if(now!==json)localStorage.setItem(LS,json);lastLs=json}
+    else{if(now!=null)localStorage.removeItem(LS);lastLs=null}
+  }catch(e){try{localStorage.removeItem(LS);lastLs=null}catch(_){}}
+}
+/* Abgleichen: eigene Änderungen schreiben, fremde übernehmen. Fertig, wenn auch die Ansicht und „Gesperrt“ auf dem neuen Stand sind. */
+function sync(){
+  let p;
+  if(idbBroken)p=lsMerge()?Promise.resolve():Promise.reject(new Error('ls'));
+  else{
+    queued++;
+    p=writeChain.then(dbMerge).then(r=>{queued--;if(!queued)mirror(r.json)},e=>{queued--;throw e});
+    writeChain=p.catch(()=>{});
+  }
+  const show=()=>(newsChain=newsChain.then(adopt).catch(()=>{}));
+  return p.then(show,e=>show().then(()=>{throw e}));
+}
+const fresh=()=>withTimeout(sync(),4000).then(()=>true,()=>false);
+const BUSY='Das hat gerade nicht geklappt. Versuch es noch einmal.';
 function save(){
-  if(!ready)return false;
-  savedAt=Date.now();
-  const json=JSON.stringify({items,savedAt});
+  if(!ready)return;
   let lsOk=false;
-  if(json.length<MIRROR_MAX){try{localStorage.setItem(LS,json);lsOk=true}catch(e){}}
-  if(idbBroken){if(!lsOk)toast('Speichern fehlgeschlagen – Gerätespeicher voll?');return lsOk}
-  writeChain=writeChain
-    .then(()=>idbDo('readwrite',st=>st.put(json,'main'),'data'))
-    /* Ein veralteter Spiegel könnte noch Lesbares von inzwischen Gesperrtem enthalten */
-    .then(()=>{if(!lsOk){try{localStorage.removeItem(LS)}catch(e){}}})
-    .catch(()=>{if(!lsOk)toast('Speichern fehlgeschlagen – Gerätespeicher voll?')});
-  return true;
+  if(!idbBroken)try{
+    /* Der Spiegel überbrückt die kurze Zeit, bis alles im Hauptspeicher steht. Was ein anderes Fenster hineingeschrieben hat, bleibt stehen. */
+    const now=localStorage.getItem(LS);
+    if(now==null||now===lastLs){
+      const cur=textsOf(items),ch=changedIds(cur);
+      if(ch.length){
+        const json=storeText(cur,Math.max(Date.now(),savedAt+1),ch);
+        if(json.length<MIRROR_MAX){localStorage.setItem(LS,json);lastLs=json;lsOk=true}
+      }
+    }
+  }catch(e){}
+  sync().catch(()=>{if(!lsOk)toast('Speichern fehlgeschlagen – Gerätespeicher voll?')});
+}
+/* Die anderen Fenster erfahren nur, dass es etwas Neues gibt, nie was */
+let chan=null;
+try{chan=new BroadcastChannel('kladde');chan.onmessage=()=>pull(30)}catch(e){}
+function tell(){try{if(chan)chan.postMessage(1)}catch(e){}}
+window.addEventListener('storage',e=>{if(e.key===LS||e.key===null)pull(30)});
+let pullT=0;
+function pull(ms){
+  if(!ready||pullT)return;
+  pullT=setTimeout(()=>{
+    pullT=0;
+    /* Nicht mitten in einer Bewegung oder einem Fenster. Gleich noch einmal versuchen. */
+    if(held||dg||document.querySelector('.dlg'))pull(400);else fresh();
+  },ms);
+}
+/* Nach dem Abgleich: Ansicht, Editor und „Gesperrt“ an Änderungen aus anderen Fenstern anpassen */
+async function adopt(){
+  const ids=news,lost=again;news=new Set();again=[];
+  /* Während des Sperrens hier wurde der Eintrag woanders noch geändert: Die Änderung kommt verschlüsselt dazu */
+  for(const t of lost){const x=secret[t.id];if(vKey&&x&&isLocked(items[t.id]))vPut({...blend(x,t),lockAt:x.lockAt})}
+  if(!ids.size)return;
+  /* „Rückgängig“ könnte die neue Fassung überschreiben */
+  if(toastEl&&toastEl.querySelector('button'))toastEl.remove();
+  if(normalize())save();
+  if(vKey&&[...ids].some(id=>id===VID||secret[id]||isLocked(items[id])))await vReload();
+  if(draft&&ids.has(draft.id)){
+    const id=draft.id,x=get(id);
+    if(draft.kind==='note')syncNote();
+    const dirty=sigOf(draft)!==saved;
+    if(!x&&isLocked(items[id])){shutEditor();wipeEditor();toast('Dieser Eintrag wurde in einem anderen Fenster gesperrt')}
+    else if(dirty){if(x){draftSecret=!!secret[id];mixMeta(draft,draft,x)}scheduleAuto()}
+    else if(!x||x.deletedAt){shutEditor();toast('Dieser Eintrag wurde in einem anderen Fenster gelöscht')}
+    else if(sigOf(x)!==saved){const y=$('#efields').scrollTop;openEditor(x,false);$('#efields').scrollTop=y}
+    else draftSecret=!!secret[id];
+  }
+  render();
 }
 /* Aus einer Sicherung oder Kopie kann in jedem Feld alles Mögliche stehen. Hier bekommt jedes Feld die richtige Art,
    damit ein kaputter Eintrag nie die ganze Liste lahmlegt. Richtige Angaben und unbekannte Felder bleiben unverändert. */
@@ -788,39 +964,55 @@ function pickTab(){
   tab=(want==='settings'||enabled().some(s=>s.id===want))?want:(enabled()[0]||SETTINGS_TAB).id;
 }
 async function boot(){
-  let fromIdb=null,brokenNow=false;
+  let fromIdb=null,brokenNow=false,raw=null;
   try{
-    const raw=await withTimeout(idbDo('readonly',st=>st.get('main'),'data'),4000);
-    if(raw!=null)fromIdb=parseStore(raw);
-  }catch(e){brokenNow=true}
-  let fromLs=null;try{fromLs=parseStore(localStorage.getItem(LS))}catch(e){}
-  idbBroken=brokenNow;
-  let src=null,needWrite=false;
-  if(fromIdb&&(!fromLs||fromIdb.savedAt>=fromLs.savedAt))src=fromIdb;
+    raw=await withTimeout(idbDo('readonly',st=>st.get('main'),'data'),4000);
+    if(raw==null)raw=null;else fromIdb=parseStore(raw);
+  }catch(e){brokenNow=true;raw=null}
+  let fromLs=null,ls=null;try{ls=localStorage.getItem(LS);fromLs=parseStore(ls)}catch(e){}
+  idbBroken=brokenNow;lastLs=ls;
+  let src=null,needWrite=false,rest=false;
+  if(fromIdb&&fromLs&&fromLs.ch){src=fromIdb;rest=true}
+  else if(fromIdb&&(!fromLs||fromIdb.savedAt>=fromLs.savedAt))src=fromIdb;
   else if(fromLs){src=fromLs;needWrite=!idbBroken}
+  /* Was jetzt vom gespeicherten Stand abweicht, gilt als eigene Änderung */
+  const from=idbBroken?fromLs:fromIdb;
+  base=textsOf(from?from.items:{});lastRaw=idbBroken?ls:raw;
   items=src?src.items:{};savedAt=src?src.savedAt:0;
+  if(idbBroken&&fromLs)markAll(fromLs);
+  if(rest)bootRest(fromLs);
   const changed=normalize();
   pickTab();
   ready=true;
   if(needWrite&&Object.keys(items).length){
-    try{await makeSnap('migrate')}catch(e){}
-    save();await writeChain;
-    try{
-      const raw=await withTimeout(idbDo('readonly',st=>st.get('main'),'data'),4000);
-      const back=raw!=null?parseStore(raw):null;
-      if(!back||Object.keys(back.items).length!==Object.keys(items).length)idbBroken=true;
-    }catch(e){idbBroken=true}
-  }else if(changed)save();
+    try{await makeSnap('migrate',true)}catch(e){}
+    save();
+    let ok=await fresh();
+    if(ok)try{ok=!!parseStore(await withTimeout(idbDo('readonly',st=>st.get('main'),'data'),4000))}catch(e){ok=false}
+    if(!ok){idbBroken=true;markAll({items})}
+  }else if(changed||rest)save();
 }
-/* Wenn eine andere Kladde-Instanz (z. B. Browser-Tab neben der App) neuere Daten geschrieben hat */
-async function refreshIfNewer(){
-  if(!ready||draft||idbBroken||document.querySelector('.dlg'))return;
-  try{
-    await vChain;await writeChain;
-    const raw=await withTimeout(idbDo('readonly',st=>st.get('main'),'data'),2500);
-    const p=raw!=null?parseStore(raw):null;
-    if(p&&p.savedAt>savedAt&&!draft){items=p.items;savedAt=p.savedAt;if(normalize())save();await vReload();render()}
-  }catch(e){}
+/* Ohne Hauptspeicher merkt sich der Spiegel, welche Einträge später noch dorthin müssen */
+function markAll(st){(st.ch||Object.keys(st.items)).forEach(id=>chIds.add(id))}
+/* Die App wurde beendet, bevor alles im Hauptspeicher stand: Nur diese Änderungen kommen aus dem Spiegel dazu */
+function bootRest(ls){
+  const newer=ls.savedAt>savedAt,own=(o,id)=>Object.prototype.hasOwnProperty.call(o,id)?o[id]:undefined;
+  const put=(id,x)=>{if(x===undefined)delete items[id];else items[id]=x};
+  const ids=new Set(ls.ch);ids.delete('__proto__');
+  if(ids.delete(VID)){
+    const m=own(ls.items,VID);
+    if(okVault(m)){if(newer||!vault())put(VID,mixVault(undefined,m,own(items,VID)))}
+    /* Zurückgesetzt: nur, wenn dann nichts Gesperrtes ohne Schlüssel übrig bleibt */
+    else if(newer&&!m&&lockedIds().every(id=>ids.has(id)))put(VID,undefined);
+  }
+  const vid=vidOf(items[VID]);
+  for(const id of ids){
+    const m=own(ls.items,id),t=own(items,id);
+    if(isLocked(m)&&m.vid!==vid)continue;
+    if(m===undefined||t===undefined||isLocked(m)&&isLocked(t)){if(newer)put(id,m)}
+    else put(id,clash(m,t));
+  }
+  again=[];
 }
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
@@ -2035,6 +2227,7 @@ async function vReload(){
   }
 }
 async function vStart(key,vid){vKey=key;vVid=vid;vGen++;await vReload()}
+function wipeEditor(){$('#efields').innerHTML='';$('#nbar').innerHTML='';orig='';origItem=null;saved=null;savedBody=null}
 /* Bereich schließen: Alles Lesbare verschwindet aus der Ansicht und aus dem Speicher der App */
 function vClose(){
   if(!vKey)return;
@@ -2044,7 +2237,7 @@ function vClose(){
     if(d.isConnected)d.remove();
   }
   if(draft&&draftSecret){flushAuto();shutEditor()}
-  if(!draft){$('#efields').innerHTML='';$('#nbar').innerHTML='';orig='';origItem=null;saved=null;savedBody=null}
+  if(!draft)wipeEditor();
   if(inLock())sel=null;
   lockSec=null;vKey=null;vVid='';secret=Object.create(null);vBad=0;vGen++;
   if(toastEl)toastEl.remove();
@@ -2123,8 +2316,11 @@ async function vSetup(){
       if(!await tryKey(rec,'pw',v.a)||!await tryKey(rec,'rc',codeKey(code)))return 'Das hat nicht geklappt. Versuch es noch einmal.';
       return{code,key,rec};
     }});
-  if(!g||!await codeWin(g.code)||items[VID])return false;
-  items[VID]=g.rec;save();
+  if(!g||!await codeWin(g.code))return false;
+  /* Erst wenn dieser Schlüssel wirklich gespeichert ist, darf damit etwas gesperrt werden */
+  if(!await fresh()){toast(BUSY);return false}
+  if(!items[VID]){items[VID]=g.rec;if(!await fresh()){toast(BUSY);return false}}
+  if(vidOf(vault())!==g.rec.vid){toast('„Gesperrt“ wurde gerade in einem anderen Fenster eingerichtet. Es gilt das Passwort von dort.');return false}
   await vStart(g.key,g.rec.vid);
   return true;
 }
@@ -2166,15 +2362,19 @@ async function vForgot(v){
   return!!vKey;
 }
 async function vSave(v,change){
+  if(!await fresh()){toast(BUSY);return false}
   const cur=vault();if(!cur||cur.vid!==v.vid)return false;
   items[VID]={...cur,...change,updatedAt:Date.now()};save();
-  return true;
+  if(await fresh()&&vidOf(vault())===v.vid)return true;
+  toast(BUSY);return false;
 }
 async function vReset(){
-  const n=lockedIds().length;
+  const n=lockedIds().length,now=()=>JSON.stringify([items[VID],lockedIds().sort().map(id=>items[id])]),was=now();
   if(!await ask('Gesperrte Einträge löschen?',`Ohne Passwort und ohne Notfall-Code kann niemand sie öffnen. ${n?SEL_PLURAL(n)+(n===1?' wird':' werden')+' endgültig gelöscht. ':''}Danach kannst du „Gesperrt“ neu einrichten. Deine anderen Einträge bleiben erhalten.`,'Löschen',true))return;
   await vChain;
+  if(!await fresh()){toast(BUSY);return}
   if(vKey)return;
+  if(now()!==was){render();toast('In einem anderen Fenster hat sich etwas geändert. Es wurde nichts gelöscht.');return}
   lockedIds().forEach(id=>{delete items[id]});
   delete items[VID];
   save();render();toast('„Gesperrt“ ist zurückgesetzt');
@@ -2246,6 +2446,7 @@ async function vTraces(){
 async function lockIds(ids){
   if(idbBroken){toast('Sperren geht gerade nicht. Schließe die App und öffne sie neu.');return}
   if(!await vNeed())return;
+  if(!await fresh()){toast(BUSY);return}
   const key=vKey,vid=vVid,now=Date.now(),fail=()=>toast('Sperren hat nicht geklappt. Es wurde nichts geändert.');
   const list=ids.map(id=>items[id]).filter(i=>i&&!i.deletedAt&&secOfKind(i.kind));
   if(!key||!list.length){render();return}
@@ -2259,7 +2460,8 @@ async function lockIds(ids){
 function vApply(out){out.forEach(([x,e])=>{items[x.id]=e;secret[x.id]=x});vGen++}
 async function unlockIds(ids){
   await vChain;
-  const list=ids.filter(id=>secret[id]),now=Date.now();
+  if(!await fresh()){toast(BUSY);return}
+  const list=ids.filter(id=>secret[id]&&isLocked(items[id])),now=Date.now();
   sel=null;
   list.forEach(id=>{items[id]={...secret[id],lockAt:now};delete secret[id]});
   vGen++;fixFolders();save();render();
@@ -2387,13 +2589,21 @@ function idbDo(mode,fn,store='snaps'){return idb().then(db=>new Promise((res,rej
 }))}
 const snapList=()=>idbDo('readonly',st=>st.getAll()).then(l=>(l||[]).sort((a,b)=>b.ts-a.ts)).catch(()=>[]);
 function countsOf(obj){const c={};for(const i of Object.values(obj))if(!i.deletedAt)c[i.kind]=(c[i.kind]||0)+1;return c}
-async function makeSnap(reason){
-  const live=Object.values(items).filter(i=>!i.deletedAt);
-  if(!live.length)return;
+async function makeSnap(reason,mine){
+  if(!mine)await fresh();
   const ts=Date.now(),daily=reason==='daily';
-  const snap={id:daily?'d-'+today():'x-'+ts,ts,reason,counts:countsOf(items),data:JSON.stringify(items)};
   try{
-    await idbDo('readwrite',st=>st.put(snap));
+    /* Kopiert wird der gespeicherte Stand, im selben Schritt. So landet nichts Lesbares darin, was gerade woanders gesperrt wurde. */
+    const db=await idb(),done=await new Promise((res,rej)=>{
+      const t=db.transaction(['data','snaps'],'readwrite'),q=t.objectStore('data').get('main');let ok=false;
+      q.onsuccess=()=>{try{
+        const p=mine||idbBroken?null:parseStore(q.result),src=p?p.items:items;
+        if(!Object.values(src).some(i=>isObj(i)&&!i.deletedAt))return;
+        t.objectStore('snaps').put({id:daily?'d-'+today():'x-'+ts,ts,reason,counts:countsOf(src),data:JSON.stringify(src)});ok=true;
+      }catch(e){t.abort()}};
+      t.oncomplete=()=>res(ok);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);
+    });
+    if(!done)return;
     const all=await snapList();
     const d=all.filter(x=>x.id.startsWith('d-')),x=all.filter(x=>x.id.startsWith('x-'));
     const drop=[...d.slice(SNAP_KEEP_DAILY),...x.slice(SNAP_KEEP_EXTRA)];
@@ -2430,6 +2640,7 @@ async function drawSnaps(){
     let data;try{data=JSON.parse(x.data)}catch(e){toast('Diese Kopie ist beschädigt');return}
     if(!isObj(data)){toast('Diese Kopie ist beschädigt');return}
     await vChain;
+    if(!await fresh()){toast(BUSY);return}
     if(Object.keys(data).some(id=>isLocked(items[id])&&!isLocked(data[id]))){toast('Öffne zuerst „Gesperrt“. Danach geht es.');return}
     await makeSnap('restore');
     /* Der jetzige Schlüssel bleibt, außer die Kopie stammt von vor dem Zurücksetzen und bringt ihren eigenen mit */
@@ -2529,12 +2740,15 @@ $('#file').onchange=async e=>{
   if(!list.length&&!fl.length){toast('Die Datei enthält keine Einträge');return}
   const parts=SECTIONS.map(s=>{const n=list.filter(i=>i.kind===s.kind).length;return n?n+' '+(n===1?s.one:s.many):''}).concat((n=>n?n+' Ordner':'')(list.filter(i=>i.kind==='folder'&&!i.deletedAt).length),(n=>n?n+(n===1?' Vorlage':' Vorlagen'):'')(list.filter(i=>i.kind==='template'&&!i.deletedAt).length),fl.length?fl.length+' gesperrt':'').filter(Boolean).join(', ')||'nur gelöschte Ordner oder Vorlagen';
   if(!await ask('Sicherung laden?',`Gefunden: ${parts}. Sie werden mit deinen jetzigen Einträgen zusammengeführt. Bei doppelten Einträgen gewinnt die neuere Fassung.`,'Laden'))return;
+  await fresh();
   /* Gesperrtes: Auf einem neuen Gerät kommt es so mit, wie es ist. Sonst wird es entschlüsselt, geprüft und wie alles andere zusammengeführt. */
   const asIs=fl.length&&!items[VID]&&!lockedIds().length&&!fl.some(e=>items[e.id]);
   const clash=list.some(i=>isLocked(items[i.id])&&secOfKind(i.kind));
   const vf=!asIs&&(fl.length||clash)?await vFromFile(fv,fl,clash):null;
   await vChain;
+  const vWas=vidOf(vault());
   await makeSnap('import');
+  if(vidOf(vault())!==vWas||(asIs&&(items[VID]||lockedIds().length))){toast(BUSY);return}
   let added=0,addedF=0;
   if(asIs){items[VID]=fv;fl.forEach(e=>{items[e.id]={id:e.id,kind:'locked',vid:e.vid,iv:e.iv,data:e.data};added++})}
   if(vf&&vf.adopt){items[VID]=fv;await vStart(vf.adopt,fv.vid)}
@@ -2546,15 +2760,7 @@ $('#file').onchange=async e=>{
     const o=get(i.id),wasV=!!secret[i.id],isV=fromV.has(i);let took=false,res=o;
     if(o&&isV&&!secOfKind(o.kind))continue;
     if(!o||(i.updatedAt||0)>(o.updatedAt||0)){res=i;took=true}
-    /* Ordner, Anpinnen und Reihenfolge haben eigene Zeitpunkte: Es gilt jeweils die letzte Änderung, egal welcher Inhalt neuer ist. */
-    if(o)for(const[key,at]of[['folderId','folderAt'],['pinned','pinAt'],['pos','posAt'],['archived','archAt']]){
-      const a=+i[at]||0,b=+o[at]||0,dst=res;
-      if(a===b)continue;
-      const src=a>b?i:o;if(dst===src)continue;
-      if(src[key]!=null)dst[key]=src[key];else delete dst[key];
-      dst[at]=src[at];
-      if(src===i&&key!=='pos')took=true;
-    }
+    if(o&&mixMeta(res,o,i))took=true;
     /* Gesperrt oder nicht: Auch hier gilt die letzte Änderung. Im Zweifel bleibt der Eintrag gesperrt. */
     const la=+i.lockAt||0,lb=o?+o.lockAt||0:0,toV=!o||la===lb?isV||wasV:la>lb?isV:wasV;
     if(la||lb)res.lockAt=Math.max(la,lb);
@@ -2586,6 +2792,10 @@ function setStat(t){const e=$('#estat');if(e)e.textContent=t}
 function autosave(){
   if(!draft)return false;
   if(draft.kind==='note')syncNote();
+  const st=items[draft.id];
+  /* In einem anderen Fenster gerade gesperrt oder entsperrt */
+  if(isLocked(st)&&!secret[draft.id])return false;
+  if(st&&!isLocked(st))draftSecret=false;
   if(isEmpty(draft))return false;
   const sg=sigOf(draft);
   if(sg===saved)return false;
@@ -3415,8 +3625,8 @@ function colorSel(){
   d.onclick=e=>{
     if(e.target===d){d.remove();return}
     const b=e.target.closest('[data-col]');if(!b)return;
-    const c=b.dataset.col,old=ids.map(id=>[id,items[id].color]);
-    const now=Date.now();ids.forEach(id=>{if(c)items[id].color=c;else delete items[id].color;items[id].updatedAt=now});
+    const c=b.dataset.col,old=ids.filter(id=>items[id]&&!isLocked(items[id])).map(id=>[id,items[id].color]);
+    const now=Date.now();old.forEach(([id])=>{if(c)items[id].color=c;else delete items[id].color;items[id].updatedAt=now});
     d.remove();save();sel=null;render();
     toast('Farbe geändert','Rückgängig',()=>{old.forEach(([id,o])=>{if(!items[id])return;if(o)items[id].color=o;else delete items[id].color;items[id].updatedAt=Date.now()});save();render()});
   };
@@ -3682,7 +3892,7 @@ function handleShortcut(){
 (async()=>{
   try{await boot()}
   catch(e){
-    try{const st=parseStore(localStorage.getItem(LS));if(st){items=st.items;savedAt=st.savedAt;normalize()}}catch(_){}
+    try{const st=parseStore(localStorage.getItem(LS));if(st){base=textsOf(st.items);lastRaw=lastLs=localStorage.getItem(LS);markAll(st);items=st.items;savedAt=st.savedAt;normalize()}}catch(_){}
     idbBroken=true;ready=true;pickTab();
   }
   render();
@@ -3692,7 +3902,7 @@ function handleShortcut(){
   dailySnap();
   setTimeout(checkBackupDue,900);
 })();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshIfNewer();dailySnap();setTimeout(checkBackupDue,600)}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){pull(0);dailySnap();setTimeout(checkBackupDue,600)}});
 })();
 </script>
 </body>
