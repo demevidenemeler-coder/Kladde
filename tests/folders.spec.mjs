@@ -303,6 +303,7 @@ test.describe('Sicherung', () => {
       const ctx = await browser.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin' });
       const fresh = await ctx.newPage();
       await fresh.goto('./');
+      await fresh.locator('.guide .no').click();
       await tab(fresh, 'Einstellungen').click();
       await fresh.locator('#file').setInputFiles({ name: 's.json', mimeType: 'application/json', buffer: Buffer.from(text) });
       if (pw) {

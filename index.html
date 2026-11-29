@@ -331,6 +331,7 @@ textarea.field.dtext{min-height:34vh;resize:none;font-family:var(--read);font-si
 /* Verträge */
 .sumcard{margin-top:14px;background:var(--ink);color:var(--card);border-radius:16px;padding:16px}
 .sumrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sumrow div{min-width:0;overflow-wrap:anywhere}
 .sumrow span{display:block;font-size:13px;opacity:.85;font-weight:600}
 .sumrow b{display:block;font-size:30px;font-weight:800;font-variation-settings:"wdth" 80;line-height:1.15;font-variant-numeric:tabular-nums}
 .cats{margin-top:14px;display:grid;gap:10px}
@@ -341,7 +342,8 @@ textarea.field.dtext{min-height:34vh;resize:none;font-family:var(--read);font-si
 .contract{display:flex;gap:14px;align-items:center}
 .contract .info{flex:1;min-width:0}
 .contract .when{font-size:14px;color:var(--muted);margin-top:3px}
-.num.money b{font-size:24px;line-height:1.1}
+.num.money b{font-size:24px;line-height:1.1;overflow-wrap:anywhere}
+html[data-view="list"] .num.money{max-width:60%}
 .kline{margin-top:7px;font-size:14px;font-weight:700}
 .contract .extra{font-size:13px;color:var(--muted);margin-top:2px}
 .contract[data-tone="soon"] .kline{color:var(--red)}
@@ -537,6 +539,15 @@ html[data-view="tiles"] .item .due{order:2}
 /* Liste: rechts einen Streifen freihalten. Kacheln: Nur die unterste Zeile macht Platz. */
 html[data-view="list"] .haspin{padding-right:48px;min-height:60px}
 html[data-view="tiles"] .haspin .date,html[data-view="tiles"] .counter.haspin .num span{padding-right:30px}
+/* Anleitung */
+.guide h4{margin:16px 0 4px;font-size:16px}
+.guide ol{margin:0;padding-left:22px;font-size:15px;line-height:1.5}
+.guide li+li{margin-top:4px}
+.guide p+p{margin-top:14px}
+.guide p b{color:var(--text)}
+.guide:focus{outline:none}
+.gbody .guide h4:first-child{margin-top:0}
+#ktyp:empty{display:none}
 /* Papierkorb */
 .cback{color:var(--ink)}
 .cback svg{opacity:1}
@@ -611,7 +622,7 @@ mark{background:#FFE066;color:#161A26;border-radius:3px;padding:0 1px;margin:0 -
 
 <script>
 (function(){
-const VERSION='27';
+const VERSION='28';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -671,8 +682,55 @@ function save(){
     .catch(()=>{if(!lsOk)toast('Speichern fehlgeschlagen – Gerätespeicher voll?')});
   return true;
 }
-function normalize(){
+/* Aus einer Sicherung oder Kopie kann in jedem Feld alles Mögliche stehen. Hier bekommt jedes Feld die richtige Art,
+   damit ein kaputter Eintrag nie die ganze Liste lahmlegt. Richtige Angaben und unbekannte Felder bleiben unverändert. */
+const F_TEXT=['title','body','html','note','text','provider','number','name','sec','cat','interval','renewal','noticeU','mode','mood','color','folderId'];
+const F_NUM=['updatedAt','folderAt','pinAt','posAt','archAt','pos','best','restarts','goal','minTerm','extendM','noticeN','cost'];
+const F_DATE=['date','start','endDate','due'];
+const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const asText=v=>typeof v==='string'?v:typeof v==='number'?String(v):null;
+/* Auch riesige Zahlen sind unbrauchbar. Die Grenze liegt weit über jedem Zeitpunkt. */
+const numOk=v=>(typeof v==='number'||(typeof v==='string'&&v.trim()!==''))&&Math.abs(+v)<=1e15;
+function dateOk(v){
+  if(typeof v!=='string'||!/^\d{4,6}-\d{2}-\d{2}$/.test(v))return false;
+  const p=P(v);return p.m>=1&&p.m<=12&&p.d>=1&&p.d<=dim(p.y,p.m);
+}
+function cleanItem(i){
+  /* Vorlagen prüft cleanTpl, wenn sie benutzt oder geladen werden */
+  if(i.kind==='template')return false;
   let changed=false;
+  const set=(k,v)=>{if(v==null)delete i[k];else i[k]=v;changed=true};
+  for(const k of F_TEXT)if(i[k]!=null&&typeof i[k]!=='string')set(k,asText(i[k]));
+  for(const k of F_NUM)if(i[k]!=null&&!(k==='cost'&&i[k]==='')&&!(typeof i[k]==='number'&&numOk(i[k])))set(k,numOk(i[k])?+i[k]:null);
+  for(const k of F_DATE)if(i[k]!=null&&i[k]!==''&&!dateOk(i[k]))set(k,null);
+  /* Gelöscht bleibt gelöscht. Ohne brauchbaren Zeitpunkt beginnt die Frist heute. */
+  if(i.deletedAt&&typeof i.deletedAt!=='number')set('deletedAt',numOk(i.deletedAt)?+i.deletedAt:Date.now());
+  for(const k of ['tags','symbols']){
+    const v=i[k];if(v==null)continue;
+    if(!Array.isArray(v)||v.some(x=>typeof x!=='string'))set(k,(Array.isArray(v)?v:[v]).map(asText).filter(x=>x!=null&&x.trim()));
+  }
+  const cl=i.checklist;
+  if(cl!=null&&(!Array.isArray(cl)||cl.some(x=>!isObj(x)||typeof x.id!=='string'||!x.id||typeof x.text!=='string')))
+    set('checklist',(Array.isArray(cl)?cl:[cl]).map(x=>{
+      const o=isObj(x)?x:{text:x},t=asText(o.text);
+      return t==null?null:{...o,id:asText(o.id)||newId('i'),text:t};
+    }).filter(Boolean));
+  const hi=i.history;
+  if(hi!=null&&(!Array.isArray(hi)||hi.some(x=>!isObj(x))))set('history',Array.isArray(hi)?hi.filter(isObj):null);
+  return changed;
+}
+function cleanItems(){
+  let changed=false;
+  for(const id of Object.keys(items)){
+    const i=items[id];
+    if(!isObj(i)){delete items[id];changed=true;continue}
+    if(i.id!==id){i.id=id;changed=true}
+    if(cleanItem(i))changed=true;
+  }
+  return changed;
+}
+function normalize(){
+  let changed=cleanItems();
   for(const i of Object.values(items)){
     if(i.kind==='mark'){i.kind='counter';changed=true}
     if(i.kind==='note'&&i.html==null&&i.body){i.html=textToHtml(i.body);changed=true}
@@ -1098,6 +1156,7 @@ function render(){
   drawFilters();
   let top='';
   if(sec&&!searching()&&!inArch()&&!inTrash()){
+    if(isIOS()&&!isApp())top+='<div class="banner"><span>Erst zum Home-Bildschirm hinzufügen, dann loslegen.</span><button data-ios>So geht’s</button></div>';
     const tl=S.showToday?todayList():[];
     if(tl.length)top+=`<div class="today"><h2>Heute und die nächsten Tage</h2>${tl.map(x=>`<button data-id="${esc(x.id)}"><span>${esc(x.t||'Ohne Namen')}</span><span class="${x.hot?'hot':''}">${esc(x.l)}</span></button>`).join('')}</div>`;
     const lb=lastBackup(),total=live().length,bd=+S.backupDays;
@@ -1731,6 +1790,7 @@ function renderSettings(){
     <div class="setrow"><b>Teilen an die Kladde</b><small>Text, den du aus anderen Apps an die Kladde teilst, kommt nur auf deinem Handy an. Er wird nicht an GitHub gesendet, solange die App installiert ist und schon einmal geöffnet wurde.</small></div>
     <div class="setrow"><b>Was du trotzdem wissen solltest</b><small>Die Programmdateien lädt dein Handy von GitHub. GitHub sieht, dass die Seite aufgerufen wird, aber keine Einträge. Die App hat keine eigene Sperre: Wer dein entsperrtes Handy hat, kann sie öffnen. Die Tastatur deines Handys (z. B. Diktieren) gehört nicht zur App und hat eigene Regeln.</small></div>
     <button class="btn secondary" id="pchk">Netzsperre erneut prüfen</button>`)}
+  ${setGroup('help','Anleitung','Installieren, sichern, neues Handy','<div class="guide">'+G_IOS+(isIOS()&&!isApp()?G_MOVE:'')+G_ANDROID+G_DATA+'</div>')}
   <div class="ver">Kladde · Version ${VERSION} · Keine Daten verlassen dein Gerät, außer du sicherst sie selbst</div>`;
   const m=$('#main');
   m.querySelectorAll('[data-grp]').forEach(b=>b.onclick=()=>{
@@ -1791,7 +1851,9 @@ async function deliverFile(file,title,prefer){
 /* ---------- Verschlüsselung (Web Crypto, alles auf dem Gerät) ---------- */
 const b64=buf=>{let t='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i+=0x8000)t+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(t)};
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-const KDF_ITER=250000;
+const KDF_ITER=250000,KDF_MAX=2000000;
+/* Wie oft beim Passwort gerechnet wird, steht in der Datei. Ein riesiger Wert würde die App einfrieren. */
+const iterOf=o=>{const n=+o.iter||KDF_ITER;return Number.isInteger(n)&&n>0&&n<=KDF_MAX?n:0};
 const hasCrypto=()=>!!(window.crypto&&crypto.subtle);
 async function deriveKey(pw,salt,iter){
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw.normalize('NFC')),'PBKDF2',false,['deriveKey']);
@@ -1804,7 +1866,8 @@ async function encryptText(text,pw){
   return JSON.stringify({app:'kladde',enc:1,kdf:'PBKDF2-SHA256',iter:KDF_ITER,salt:b64(salt),iv:b64(iv),data:b64(ct)});
 }
 async function decryptText(obj,pw){
-  const key=await deriveKey(pw,unb64(obj.salt),+obj.iter||KDF_ITER);
+  const iter=iterOf(obj);if(!iter)throw new Error('iter');
+  const key=await deriveKey(pw,unb64(obj.salt),iter);
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(obj.iv)},key,unb64(obj.data));
   return new TextDecoder().decode(pt);
 }
@@ -1966,9 +2029,53 @@ async function drawSnaps(){
     const d=new Date(x.ts);
     if(!await ask('Stand wiederherstellen?',`Die App springt auf den Stand vom ${d.toLocaleDateString('de-DE',{day:'numeric',month:'long'})}, ${d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr zurück. Dein jetziger Stand wird vorher als Kopie gesichert – du kannst also zurück.`,'Wiederherstellen'))return;
     let data;try{data=JSON.parse(x.data)}catch(e){toast('Diese Kopie ist beschädigt');return}
+    if(!isObj(data)){toast('Diese Kopie ist beschädigt');return}
     await makeSnap('restore');
-    items=data;fixFolders();save();render();toast('Stand wiederhergestellt');
+    items=data;cleanItems();fixFolders();save();render();toast('Stand wiederhergestellt');
   });
+}
+
+/* ---------- Anleitung und Hinweis fürs iPhone ---------- */
+/* Auf dem iPhone haben Safari und die App auf dem Home-Bildschirm getrennte Speicher. Safari kann seinen nach einiger Zeit leeren. */
+const LSI='kladde.intro';
+/* Das iPad gibt sich als Mac aus, hat aber einen Touchscreen */
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isAndroid=()=>/Android/.test(navigator.userAgent);
+const isApp=()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches}catch(e){return false}};
+const G_IOS=`<h4>Auf dem iPhone oder iPad</h4><ol>
+  <li>Öffne die Kladde in Safari.</li>
+  <li>Tippe auf „Teilen“ (Quadrat mit Pfeil nach oben). Siehst du es nicht, tippe zuerst auf die drei Punkte.</li>
+  <li>Tippe auf „Zum Home-Bildschirm“. Steht es nicht da, tippe auf „Mehr“ oder rolle weiter nach unten.</li>
+  <li>Steht dort „Als Web-App öffnen“, lass es eingeschaltet. Tippe auf „Hinzufügen“.</li>
+  <li>Öffne die Kladde ab jetzt nur noch über das neue Symbol.</li></ol>`;
+const G_ANDROID=`<h4>Auf Android</h4><ol>
+  <li>Öffne die Kladde in Chrome.</li>
+  <li>Tippe oben rechts auf die drei Punkte.</li>
+  <li>Tippe auf „Zum Startbildschirm hinzufügen“ oder „App installieren“ und bestätige.</li>
+  <li>Öffne die Kladde ab jetzt nur noch über das neue Symbol.</li></ol>`;
+const G_MOVE='<h4>Du hast hier schon Einträge?</h4><p>Sie ziehen auf dem iPhone und iPad nicht von selbst mit um. Tippe hier zuerst in den Optionen unter „Sicherung“ auf „Jetzt sichern“ und lege die Datei in „Dateien“ ab. Öffne dann die Kladde über das neue Symbol und tippe dort unter „Sicherung“ auf „Sicherung laden“. Lösche hier vorher nichts.</p>';
+const G_DATA=`<h4>Deine Einträge</h4><p>Sie liegen nur auf deinem Gerät. Es gibt kein Konto. Wer dir die Kladde empfohlen hat, kann sie nicht sehen.</p>
+  <h4>Sichern ist wichtig</h4><p>Ist dein Handy weg oder kaputt oder löschst du die App, sind Einträge ohne Sicherung verloren. Tippe deshalb regelmäßig in den Optionen unter „Sicherung“ auf „Jetzt sichern“. Lege die Datei außerhalb des Handys ab, z. B. in iCloud oder Google Drive. Am besten schaltest du vorher die Verschlüsselung mit Passwort ein. Merk dir das Passwort gut: Ohne es ist die Sicherung unbrauchbar.</p>
+  <h4>Neues Handy</h4><p>Sichere zuerst auf dem alten Handy. Öffne dann die Kladde auf dem neuen und tippe in den Optionen unter „Sicherung“ auf „Sicherung laden“.</p>`;
+const guideHow=()=>isIOS()?G_IOS:isAndroid()?G_ANDROID:G_IOS+G_ANDROID;
+function guideWin(title,html,after){
+  const d=document.createElement('div');d.className='dlg';
+  d.innerHTML=`<div class="box tall guide" role="dialog" aria-modal="true" aria-label="${esc(title)}" tabindex="-1"><h3>${esc(title)}</h3>${html}<div class="acts" style="grid-template-columns:1fr"><button class="no yes">Verstanden</button></div></div>`;
+  document.body.appendChild(d);
+  const done=()=>{d.remove();after&&after()};
+  d.onclick=e=>{if(e.target.closest('.no'))done()};
+  d.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();done()}};
+  d.querySelector('.box').focus();
+}
+const iosWin=()=>guideWin('Zum Home-Bildschirm hinzufügen','<p>Safari kann deine Einträge löschen, wenn du die Kladde dort länger nicht öffnest. Die App auf dem Home-Bildschirm hat einen eigenen Speicher. Füge sie deshalb zuerst hinzu und schreib erst dort los.</p>'+G_IOS+(Object.keys(items).length?G_MOVE:''));
+/* Beim ersten Öffnen, solange noch nichts eingetragen ist */
+function intro(){
+  let seen=null;try{seen=localStorage.getItem(LSI)}catch(e){return}
+  const ok=()=>{try{localStorage.setItem(LSI,'1')}catch(e){}};
+  if(seen)return;
+  if(Object.keys(items).length){ok();return}
+  if(draft||document.querySelector('.dlg'))return;
+  guideWin('Willkommen bei der Kladde',(isApp()?'':(isIOS()?'<p><b>Füge die Kladde erst zum Home-Bildschirm hinzu und schreib dann dort los.</b> Safari hat einen eigenen Speicher und kann ihn nach einiger Zeit leeren.</p>':'')+guideHow())+G_DATA+'<p>Das alles findest du später auch in den Optionen unter „Anleitung“.</p>',ok);
 }
 
 /* ---------- Beim Öffnen: Sicherung fällig? ---------- */
@@ -1992,6 +2099,7 @@ $('#file').onchange=async e=>{
   try{j=JSON.parse(await f.text())}catch(err){toast('Das ist keine gültige Sicherungsdatei');return}
   if(j&&j.enc){
     if(!hasCrypto()){toast('Entschlüsseln geht hier nicht. Öffne die App über ihre https-Adresse.');return}
+    if(!iterOf(j)){toast('Die Datei ist beschädigt');return}
     let plain=null,err='';
     while(plain==null){
       const pw=await askPass('Passwort eingeben','Diese Sicherung ist verschlüsselt.',false,err);
@@ -2002,7 +2110,10 @@ $('#file').onchange=async e=>{
   }
   try{list=Array.isArray(j)?j:j.items;if(!Array.isArray(list))throw 0}
   catch(err){toast('Das ist keine gültige Sicherungsdatei');return}
-  list=list.filter(i=>i&&typeof i.id==='string'&&['note','counter','mark','dream','contract','folder','template'].includes(i.kind)&&(i.kind!=='folder'||(secById(i.sec)&&cleanName(i.name)))&&(i.kind!=='template'||cleanName(i.name))).map(i=>{
+  /* Namen wie „constructor“ gehören schon zu jedem Objekt und taugen nicht als Kennung */
+  list=list.filter(i=>isObj(i)&&typeof i.id==='string'&&i.id&&!(i.id in {})&&['note','counter','mark','dream','contract','folder','template'].includes(i.kind));
+  list.forEach(cleanItem);
+  list=list.filter(i=>(i.kind!=='folder'||(secById(i.sec)&&cleanName(i.name)))&&(i.kind!=='template'||cleanName(i.name))).map(i=>{
     if(i.kind==='template')return i.deletedAt?tplMark(i):cleanTpl(i);
     const x={...i,kind:i.kind==='mark'?'counter':i.kind};
     if(x.kind==='note'){x.html=x.html!=null?sanitize(x.html):textToHtml(x.body||'')}
@@ -2056,6 +2167,8 @@ function autosave(){
 function scheduleAuto(){clearTimeout(autoT);autoT=setTimeout(autosave,500)}
 function flushAuto(){clearTimeout(autoT);autosave()}
 function openEditor(item,fresh){
+  /* „Gespeichert“ vom letzten Eintrag würde hier Felder verdecken */
+  if(toastEl&&toastEl.dataset.saved)toastEl.remove();
   draft=JSON.parse(JSON.stringify(item));isNew=fresh;
   if(draft.kind==='note'&&draft.html==null)draft.html=textToHtml(draft.body||'');
   orig=JSON.stringify(draft);
@@ -2095,6 +2208,7 @@ function finishEdit(){
   else if(changed){
     if(!wasNew&&prev)toast('Gespeichert','Rückgängig',()=>{items[id]=prev;save();render()});
     else toast('Gespeichert');
+    toastEl.dataset.saved='1';
   }
 }
 /* ---------- Zurück-Taste ----------
@@ -2595,7 +2709,7 @@ function streakBox(){
   w.innerHTML=`<div class="streak"><h3>Serie</h3>
     <div class="stat"><span>Aktuell</span><span>${d} ${T(d)}</span></div>
     <div class="stat"><span>Rekord</span><span>${best} ${T(best)}</span></div>
-    <div class="stat"><span>Neu gestartet</span><span>${draft.restarts||0} Mal</span></div>
+    <div class="stat"><span>Neu gestartet</span><span>${+draft.restarts||0} Mal</span></div>
     ${historyBox()}
     <button class="btn secondary" id="restart">Neu starten ab heute</button>
     <div class="hint">Zum Beispiel nach einem Rückfall. Die bisherige Serie zählt weiter für den Rekord.</div></div>`;
@@ -2666,16 +2780,15 @@ function contractForm(){
     <input class="field" id="kp" placeholder="z. B. Telekom, Allianz, Netflix" value="${esc(d.provider)}">
     <span class="lbl">Art</span>
     <div class="catpick" role="radiogroup" id="kcat">${CATS.map(c=>`<button class="chip" role="radio" data-cat="${c[0]}" aria-checked="${(d.cat||'')===c[0]}">${c[1]}</button>`).join('')}</div>
+    <div class="hint" id="ktyp" role="status"></div>
     <span class="lbl">Kosten</span>
-    <div class="row2"><div class="money-in"><input class="field" id="kc" inputmode="decimal" placeholder="0,00" value="${d.cost!=null&&d.cost!==''?String(d.cost).replace('.',','):''}"><span>€</span></div>
+    <div class="row2"><div class="money-in"><input class="field" id="kc" inputmode="decimal" placeholder="0,00" value="${d.cost!=null&&d.cost!==''?esc(String(d.cost).replace('.',',')):''}"><span>€</span></div>
       <select class="field" id="kiv" style="margin-top:0">${opt(Object.entries(IV).map(([k,v])=>[k,v[2]]),d.interval||'month')}</select></div>
     <div class="hint" id="kmon"></div>
     <label class="lbl" for="ks">Vertragsbeginn</label>
     <input class="field" id="ks" type="date" value="${esc(d.start)}">
-    <div class="row2">
-      <div><label class="lbl" for="km">Mindestlaufzeit</label><select class="field" id="km" style="margin-top:0">${opt([[0,'Keine'],[1,'1 Monat'],[3,'3 Monate'],[6,'6 Monate'],[12,'12 Monate'],[24,'24 Monate'],[36,'36 Monate'],[48,'48 Monate'],[60,'60 Monate']],+d.minTerm||0)}</select></div>
-      <div><label class="lbl" for="kn">Kündigungsfrist</label><div class="row2" style="gap:6px"><input class="field" id="kn" type="number" min="0" inputmode="numeric" value="${+d.noticeN||0}"><select class="field" id="ku" style="margin-top:0">${opt([['days','Tage'],['weeks','Wochen'],['months','Monate']],d.noticeU||'months')}</select></div></div>
-    </div>
+    <label class="lbl" for="km">Mindestlaufzeit</label><select class="field" id="km" style="margin-top:0">${opt([[0,'Keine'],[1,'1 Monat'],[3,'3 Monate'],[6,'6 Monate'],[12,'12 Monate'],[24,'24 Monate'],[36,'36 Monate'],[48,'48 Monate'],[60,'60 Monate']],+d.minTerm||0)}</select>
+    <label class="lbl" for="kn">Kündigungsfrist</label><div class="row2"><input class="field" id="kn" type="number" min="0" inputmode="numeric" value="${+d.noticeN||0}"><select class="field" id="ku" style="margin-top:0">${opt([['days','Tage'],['weeks','Wochen'],['months','Monate']],d.noticeU||'months')}</select></div>
     <span class="lbl">Nach der Mindestlaufzeit</span>
     <div class="modes" role="radiogroup" id="kren">
       <button class="mode" role="radio" data-r="monthly" aria-checked="${(d.renewal||'monthly')==='monthly'}"><span class="dot"></span><span><strong>Jederzeit kündbar</strong><small>Mit der Kündigungsfrist, z. B. Handy, Strom, Fitness</small></span></button>
@@ -2703,7 +2816,7 @@ function contractForm(){
     d.cat=b.dataset.cat;
     v('#kcat').querySelectorAll('[data-cat]').forEach(o=>o.setAttribute('aria-checked',o===b));
     const c=catOf(d.cat);
-    if(isNew&&c[3]&&!d._touched){Object.assign(d,c[3]);syncContractFields();toast('Typische Werte für '+c[1]+' eingesetzt – bitte prüfen')}
+    if(isNew&&c[3]&&!d._touched){Object.assign(d,c[3]);syncContractFields();v('#ktyp').textContent='Typische Werte für '+c[1]+' eingesetzt – bitte prüfen'}
     kpv();
   };
   v('#kc').oninput=e=>{const n=parseFloat(e.target.value.replace(/\./g,'').replace(',','.'));d.cost=isNaN(n)?'':Math.round(n*100)/100;kpv()};
@@ -2741,6 +2854,7 @@ $('#q').oninput=e=>{q=e.target.value.trim();render()};
 function openById(id){if(items[id]&&items[id].deletedAt&&inTrash()){trashWin(id);return}if(items[id]&&!items[id].deletedAt)openEditor(items[id],false)}
 $('#top').onclick=e=>{
   if(e.target.closest('[data-backup]')){doExport();return}
+  if(e.target.closest('[data-ios]')){iosWin();return}
   const b=e.target.closest('[data-id]');if(b)openById(b.dataset.id);
 };
 $('#main').onclick=e=>{
@@ -3127,11 +3241,12 @@ function handleShortcut(){
 (async()=>{
   try{await boot()}
   catch(e){
-    try{const st=parseStore(localStorage.getItem(LS));if(st){items=st.items;savedAt=st.savedAt}}catch(_){}
+    try{const st=parseStore(localStorage.getItem(LS));if(st){items=st.items;savedAt=st.savedAt;normalize()}}catch(_){}
     idbBroken=true;ready=true;pickTab();
   }
   render();
   handleShortcut();
+  intro();
   initBack();
   dailySnap();
   setTimeout(checkBackupDue,900);

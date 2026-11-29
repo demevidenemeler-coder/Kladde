@@ -170,7 +170,7 @@ test.describe('Optionen in Gruppen', () => {
   test('Jede Einstellung ist noch erreichbar', async ({ page }) => {
     await seed(page, [note('n1', 'Gelöscht', { deletedAt: TODAY.getTime() - 1000 })]);
     await tab(page, 'Einstellungen').click();
-    await expect(page.locator('[data-grp] strong')).toHaveText(['Aussehen', 'Bereiche und Start', 'Sicherung', 'Datenschutz']);
+    await expect(page.locator('[data-grp] strong')).toHaveText(['Aussehen', 'Bereiche und Start', 'Sicherung', 'Datenschutz', 'Anleitung']);
     await expect(page.locator('.gbody:visible')).toHaveCount(0);
     await expect(page.locator('[data-grp="backup"] small')).toHaveText('Letzte Sicherungsdatei heute');
     const all = {
@@ -178,6 +178,7 @@ test.describe('Optionen in Gruppen', () => {
       areas: ['notes', 'counters', 'dreams', 'contracts'].map(k => `[data-sec="${k}"]`).concat('#startsel', '[data-flag="showToday"]'),
       backup: ['#bsave', '#bload', '[data-flag="backupEncrypt"]', '[data-set="backupDays"]', '#snaps', '.stat'],
       privacy: ['#pnet', '#ppers', '#pchk', '.setrow'],
+      help: ['.guide ol', '.guide p'],
     };
     for (const [g, list] of Object.entries(all)) {
       await group(page, g);

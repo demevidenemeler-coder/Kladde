@@ -4,8 +4,11 @@ import { test as base, expect } from '@playwright/test';
 export const TODAY = new Date('2026-09-30T10:00:00+02:00');
 
 // Jeder Test bekommt eine frische App mit festem Datum. Programmfehler auf der Seite lassen den Test scheitern.
+// Die Anleitung beim ersten Öffnen erscheint nur mit test.use({ intro: true }).
 export const test = base.extend({
-  page: async ({ page }, use) => {
+  intro: [false, { option: true }],
+  page: async ({ page, intro }, use) => {
+    if (!intro) await page.addInitScript(() => { try { localStorage.setItem('kladde.intro', '1'); } catch { /* leere Seite */ } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.clock.setFixedTime(TODAY);
@@ -59,7 +62,7 @@ export async function openTrash(page) {
   await page.locator('#folders [data-trash]').click();
   await expect(page.locator('#folders [data-trash]')).toHaveAttribute('aria-pressed', 'true');
 }
-// Klappt in den Optionen eine Gruppe auf: look, areas, backup oder privacy.
+// Klappt in den Optionen eine Gruppe auf: look, areas, backup, privacy oder help.
 export async function group(page, name) {
   const b = page.locator(`[data-grp="${name}"]`);
   if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click();

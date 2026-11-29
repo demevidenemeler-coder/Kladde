@@ -47,6 +47,7 @@ test('Sicherung speichern und auf leerem Gerät wieder laden', async ({ page, br
   const ctx = await browser.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin' });
   const fresh = await ctx.newPage();
   await fresh.goto('./');
+  await fresh.locator('.guide .no').click();
   await importBackup(fresh, file);
   await expect(fresh.locator('.toast')).toContainText('2 Einträge übernommen');
   await tab(fresh, 'Notizen').click();
