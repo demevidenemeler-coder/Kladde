@@ -29,6 +29,7 @@ npm test
 - `tidy.spec.mjs` – Aufgeräumte Notiz (Checklisten-Knopf, Leiste unten mit Fenstern, Anzeige unter dem Text, Zurück-Taste), Checkliste läuft beim Schreiben mit (auch mit nachgestellter Tastatur), und Optionen in Gruppen, jeweils mit Prüfung, dass jede Funktion noch da ist
 - `robust.spec.mjs` – Kaputte und manipulierte Sicherungen, Kopien und Speicher: jedes Feld mit falschem Inhalt und Schadcode, Obergrenze beim Entschlüsseln
 - `guide.spec.mjs` – Anleitung beim ersten Öffnen und in den Optionen, iPhone-Hinweis (nachgestellt), Vertrag auf schmalen Handys
+- `lock.spec.mjs` – Gesperrt: nichts Lesbares im Speicher, in Kopien und Sicherungen, Passwort und Notfall-Code, automatisches Schließen, Zusammenführen, neues Handy, manipulierte und beschädigte Daten, schmale Handys
 - `offline.spec.mjs` – App ohne Internet, geänderte Dateien kommen auch ohne neue Versionsnummer an
 - `files.spec.mjs` – Versionsnummern in `index.html` und `sw.js` gleich, Offline-Liste vollständig, Manifest, Netzsperre-Regeln
 

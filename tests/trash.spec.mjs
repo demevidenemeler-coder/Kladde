@@ -32,12 +32,12 @@ test.beforeEach(async ({ page }) => {
 
 test('Steht immer ganz hinten, auch leer, nach Ordnern und Archiv', async ({ page }) => {
   await seed(page, [folder('f1', 'Arbeit'), note('n1', 'Eins'), note('n2', 'Zwei', { archived: true }), note('n3', 'Drei', gone(1))]);
-  const last = () => page.locator('#folders > *').evaluateAll(l => l.slice(-2).map(e => e.textContent));
-  expect(await last()).toEqual(['Archiv1', 'Papierkorb1']);
+  const last = () => page.locator('#folders > *').evaluateAll(l => l.slice(-3).map(e => e.textContent));
+  expect(await last()).toEqual(['Archiv1', 'Gesperrt', 'Papierkorb1']);
   await expect(bin(page)).toHaveAttribute('aria-label', 'Papierkorb, 1 Eintrag');
   for (const name of ['Zähler', 'Träume', 'Verträge']) {
     await tab(page, name).click();
-    expect((await last())[1]).toBe('Papierkorb');
+    expect((await last())[2]).toBe('Papierkorb');
     await openTrash(page);
     await expect(page.locator('#main')).toContainText('Der Papierkorb ist leer');
     await expect(page.locator('[data-set="trashDays"]')).toHaveCount(3);
