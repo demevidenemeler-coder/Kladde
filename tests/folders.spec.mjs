@@ -1,6 +1,6 @@
 // Ordner: anlegen, umbenennen, löschen, verschieben, Suche, Papierkorb, Sicherung.
 import { readFile } from 'node:fs/promises';
-import { test, expect, seed, tab, TODAY } from './helpers.mjs';
+import { test, expect, seed, tab, TODAY, tool, group } from './helpers.mjs';
 
 const OLD = new Date('2026-03-05T10:00:00+01:00').getTime();
 const note = (id, title, extra = {}) => ({ id, kind: 'note', title, body: 'Text', html: '<div>Text</div>', tags: [], checklist: [], updatedAt: OLD, ...extra });
@@ -192,10 +192,11 @@ test.describe('Verschieben', () => {
   test('Im Editor: nur verschieben behält das Datum, Text ändern nicht', async ({ page }) => {
     await seed(page, [folder('f1', 'Arbeit'), note('n1', 'Eins')]);
     await card(page, 'n1').click();
-    await expect(page.locator('#fo')).toHaveText('Kein Ordner');
-    await page.locator('#fo').click();
+    await expect(page.locator('#nsum')).toBeHidden();
+    await tool(page, 'folder');
+    await expect(page.locator('.dlg [data-pf=""]')).toHaveAttribute('aria-checked', 'true');
     await page.locator('.dlg [data-pf="f1"]').click();
-    await expect(page.locator('#fo')).toHaveText('Arbeit');
+    await expect(page.locator('#nsum')).toHaveText('Arbeit');
     await expect(page.locator('#estat')).toHaveText('Automatisch gespeichert');
     await page.locator('#save').click();
     let s = await stored(page);
@@ -210,12 +211,16 @@ test.describe('Verschieben', () => {
     expect(s.n1.updatedAt).toBe(TODAY.getTime());
   });
 
-  test('Editor-Feld gibt es in allen Bereichen', async ({ page }) => {
+  test('Ordner lassen sich in allen Bereichen im Editor wählen', async ({ page }) => {
     await seed(page, []);
     for (const name of ['Notizen', 'Zähler', 'Träume', 'Verträge']) {
       await tab(page, name).click();
       await page.locator('#fab').click();
-      await expect(page.locator('#fo')).toHaveText('Kein Ordner');
+      if (name === 'Notizen') await expect(page.locator('#nbar [data-nb="folder"]')).toBeVisible();
+      else {
+        await expect(page.locator('#fo')).toHaveText('Kein Ordner');
+        await expect(page.locator('#nbar')).toBeHidden();
+      }
       await page.locator('#cancel').click();
       await expect(page.locator('#editor')).not.toHaveClass(/\bopen\b/);
     }
@@ -265,6 +270,7 @@ test.describe('Zusammenspiel', () => {
     await seed(page, [folder('f1', 'Arbeit'), note('n1', 'Eins', { folderId: 'f1', deletedAt: TODAY.getTime() - 1000 })]);
     await expect(chip(page, 'f1')).toContainText('0');
     await tab(page, 'Einstellungen').click();
+    await group(page, 'trash');
     await page.locator('[data-restore="n1"]').click();
     await tab(page, 'Notizen').click();
     await chip(page, 'f1').click();
@@ -284,6 +290,7 @@ test.describe('Sicherung', () => {
     test(`Ordner überstehen Sichern und Laden${pw ? ' mit Passwort' : ''}`, async ({ page, browser }) => {
       await seed(page, [folder('f1', 'Arbeit', { color: 'teal' }), note('n1', 'Eins', { folderId: 'f1' }), note('n2', 'Zwei')]);
       await tab(page, 'Einstellungen').click();
+      await group(page, 'backup');
       if (pw) await page.locator('[data-flag="backupEncrypt"]').click();
       const download = page.waitForEvent('download');
       await page.locator('#bsave').click();
@@ -363,7 +370,7 @@ test.describe('Sicherung', () => {
     await expect(page.locator('#folders [data-folder]')).toHaveCount(3);
     await expect(page.locator('#folders img, #main img')).toHaveCount(0);
     await card(page, 'n1').click();
-    await page.locator('#fo').click();
+    await tool(page, 'folder');
     await expect(page.locator('.dlg [data-pf]')).toHaveCount(3);
     await expect(page.locator('.dlg img, #efields img')).toHaveCount(0);
     expect(await page.evaluate(() => window.__boom)).toBeUndefined();

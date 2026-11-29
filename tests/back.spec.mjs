@@ -49,7 +49,7 @@ test('Auswahl: Zurück hebt nur die Auswahl auf, der Ordner bleibt offen', async
 test('Fenster über der Notiz: erst das Fenster, dann die Notiz', async ({ page }) => {
   await card(page, 'n3').click();
   await page.locator('#nt').fill('Drei neu');
-  await page.locator('#fo').click();
+  await page.locator('#nbar [data-nb="folder"]').click();
   await page.locator('[data-pnew]').click();
   await expect(page.locator('#fn')).toBeVisible();
   await steps(page).toBe(3);

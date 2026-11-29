@@ -1,5 +1,5 @@
 // Archiv und Suche (Treffer markieren, mehrere Wörter, „Suche eingrenzen“).
-import { test, expect, seed, tab, TODAY } from './helpers.mjs';
+import { test, expect, seed, tab, TODAY, tool, closeTool, group } from './helpers.mjs';
 
 const OLD = new Date('2026-03-05T10:00:00+01:00').getTime();
 const note = (id, title, extra = {}) => ({ id, kind: 'note', title, body: '', html: '', tags: [], checklist: [], updatedAt: OLD, ...extra });
@@ -66,6 +66,7 @@ test.describe('Archiv', () => {
     await seed(page, [note('n1', 'Eins'), note('n2', 'Zwei')]);
     await card(page, 'n1').click();
     await page.locator('#nt').fill('Eins neu');
+    await tool(page, 'more');
     await page.locator('#earch').click();
     await expect(page.locator('#editor')).not.toHaveClass(/\bopen\b/);
     await shown(page).toBe('n2');
@@ -78,11 +79,15 @@ test.describe('Archiv', () => {
     await shown(page).toBe('n1');
     expect((await stored(page)).n1).toMatchObject({ title: 'Noch neuer', archived: true });
     await card(page, 'n1').click();
+    await tool(page, 'more');
     await page.locator('#earch').click();
     await shown(page).toBe('n1 n2');
     await steps(page).toBe(0);
     await page.locator('#fab').click();
+    await tool(page, 'more');
+    await expect(page.locator('#ncopy')).toBeVisible();
     await expect(page.locator('#earch')).toHaveCount(0);
+    await closeTool(page);
   });
 
   test('Zurück-Taste und Bereichswechsel verlassen das Archiv', async ({ page }) => {
@@ -124,6 +129,7 @@ test.describe('Archiv', () => {
     await tab(page, 'Einstellungen').click();
     await expect(page.locator('.stat', { hasText: 'Verträge' }).first()).toContainText('2');
     const dl = page.waitForEvent('download');
+    await group(page, 'backup');
     await page.locator('#bsave').click();
     const fs = await import('node:fs/promises');
     const file = JSON.parse(await fs.readFile(await (await dl).path(), 'utf8'));
@@ -137,6 +143,7 @@ test.describe('Archiv', () => {
     await page.locator('#selbar .del').click();
     await shown(page).toBe('n2');
     await tab(page, 'Einstellungen').click();
+    await group(page, 'trash');
     await page.locator('[data-restore="n1"]').click();
     await tab(page, 'Notizen').click();
     await shown(page).toBe('n2');

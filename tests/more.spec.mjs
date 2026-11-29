@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { test, expect, seed, tab } from './helpers.mjs';
+import { test, expect, seed, tab, group } from './helpers.mjs';
 
 const dream = (id, date, extra = {}) => ({ id, kind: 'dream', date, title: '', text: 'Traum ' + id, symbols: [], ...extra });
 
@@ -62,7 +62,7 @@ test.describe('Checklisten', () => {
     await page.goto('./');
     await page.locator('#fab').click();
     await page.locator('#nt').fill('Packliste');
-    await page.locator('#cladd').click();
+    await page.locator('.rtbar [data-cl]').click();
     await page.keyboard.type('Zahnbürste');
     await page.keyboard.press('Enter');
     await page.keyboard.type('Ladekabel');
@@ -247,6 +247,7 @@ test.describe('Einstellungen', () => {
   test('Dunkler Modus, Listenansicht und Schriftgröße bleiben gespeichert', async ({ page }) => {
     await page.goto('./');
     await tab(page, 'Einstellungen').click();
+    await group(page, 'look');
     await page.locator('[data-set="theme"][data-val="dark"]').click();
     await page.locator('[data-set="view"][data-val="list"]').click();
     await page.locator('[data-set="fontSize"][data-val="xl"]').click();
@@ -262,11 +263,13 @@ test.describe('Einstellungen', () => {
   test('Bereich ausschalten versteckt ihn, Einträge bleiben', async ({ page }) => {
     await seed(page, [dream('d1', '2026-09-01', { title: 'Bleibt da' })]);
     await tab(page, 'Einstellungen').click();
+    await group(page, 'areas');
     await page.locator('[data-sec="dreams"]').click();
     await expect(tab(page, 'Träume')).toHaveCount(0);
     await page.reload();
     await expect(tab(page, 'Träume')).toHaveCount(0);
     await tab(page, 'Einstellungen').click();
+    await group(page, 'areas');
     await page.locator('[data-sec="dreams"]').click();
     await tab(page, 'Träume').click();
     await expect(page.locator('#main')).toContainText('Bleibt da');
@@ -275,6 +278,7 @@ test.describe('Einstellungen', () => {
   test('Der letzte Bereich lässt sich nicht ausschalten', async ({ page }) => {
     await page.goto('./');
     await tab(page, 'Einstellungen').click();
+    await group(page, 'areas');
     for (const s of ['notes', 'counters', 'dreams']) await page.locator(`[data-sec="${s}"]`).click();
     await page.locator('[data-sec="contracts"]').click();
     await expect(page.locator('.toast')).toContainText('Mindestens ein Bereich');
@@ -284,6 +288,7 @@ test.describe('Einstellungen', () => {
   test('Startbereich wird beim Öffnen gezeigt', async ({ page }) => {
     await page.goto('./');
     await tab(page, 'Einstellungen').click();
+    await group(page, 'areas');
     await page.locator('#startsel').selectOption('contracts');
     await tab(page, 'Träume').click();
     await page.reload();

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { test, expect, seed, tab } from './helpers.mjs';
+import { test, expect, seed, tab, group } from './helpers.mjs';
 
 const NOTES = [
   { id: 'n1', kind: 'note', title: 'Tagebuch', body: 'Heute war schön', tags: ['privat'], checklist: [] },
@@ -8,6 +8,7 @@ const NOTES = [
 
 async function exportBackup(page, password) {
   await tab(page, 'Einstellungen').click();
+  await group(page, 'backup');
   if (password) {
     await page.locator('[data-flag="backupEncrypt"]').click();
     await expect(page.locator('[data-flag="backupEncrypt"]')).toHaveAttribute('aria-checked', 'true');

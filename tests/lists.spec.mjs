@@ -1,5 +1,5 @@
 // Checklisten (verschieben, erledigte unten), Notizen kopieren, Vorlagen, Ziele bei Zählern.
-import { test, expect, seed, tab, TODAY } from './helpers.mjs';
+import { test, expect, seed, tab, TODAY, tool } from './helpers.mjs';
 
 const pt = (id, text, done = false) => ({ id, text, done });
 const note = (id, title, extra = {}) => ({ id, kind: 'note', title, body: '', html: '', tags: [], checklist: [], ...extra });
@@ -16,6 +16,7 @@ async function importFile(page, items) {
   await expect(page.locator('.dlg h3')).toHaveText('Sicherung laden?');
 }
 async function saveTpl(page, name) {
+  await tool(page, 'more');
   await page.locator('#ntpl').click();
   await page.locator('#tn').fill(name);
   await page.locator('#tn').press('Enter');
@@ -160,6 +161,7 @@ test.describe('Kopieren und Vorlagen', () => {
   test('Kopie ist eigenständig und öffnet sich, das Original bleibt', async ({ page }) => {
     await seed(page, [FOLDER, PACK]);
     await card(page, 'n1').locator('h3').click();
+    await tool(page, 'more');
     await page.locator('#ncopy').click();
     await expect(page.locator('#nt')).toHaveValue('Packliste (Kopie)');
     await page.locator('#nt').fill('Packliste Italien');
@@ -181,8 +183,10 @@ test.describe('Kopieren und Vorlagen', () => {
   test('Leere Notiz lässt sich weder kopieren noch als Vorlage speichern', async ({ page }) => {
     await page.goto('./');
     await page.locator('#fab').click();
+    await tool(page, 'more');
     await page.locator('#ncopy').click();
     await expect(page.locator('.toast')).toContainText('noch leer');
+    await tool(page, 'more');
     await page.locator('#ntpl').click();
     await expect(page.locator('.dlg')).toHaveCount(0);
   });

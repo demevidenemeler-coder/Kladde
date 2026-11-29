@@ -114,7 +114,7 @@ test('Ordner sortieren: verschieben, abbrechen, Alphabet, neue hinten', async ({
 });
 
 test.describe('Notizen sortieren', () => {
-  test('Nach Titel und zurück, bleibt nach dem Neuladen, nur bei Notizen', async ({ page }) => {
+  test('Nach Titel und zurück, bleibt nach dem Neuladen, gilt nur für Notizen', async ({ page }) => {
     await seed(page, FOUR);
     await order(page).toBe('n1 n2 n3 n4');
     await setSort(page, 'title');
@@ -127,6 +127,8 @@ test.describe('Notizen sortieren', () => {
     await setSort(page, 'updated');
     await order(page).toBe('n1 n2 n3 n4');
     await tab(page, 'Zähler').click();
+    await expect(page.locator('#sortb')).toHaveText('Automatisch');
+    await tab(page, 'Einstellungen').click();
     await expect(page.locator('#sortb')).toBeHidden();
   });
 

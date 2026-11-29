@@ -46,6 +46,22 @@ export async function seed(page, items) {
 
 export const tab = (page, name) => page.getByRole('tab', { name });
 
+// Öffnet in der Notiz ein Fenster der unteren Leiste: color, folder, tags, date oder more.
+export async function tool(page, name) {
+  await page.locator(`#nbar [data-nb="${name}"]`).click();
+  await expect(page.locator('.dlg')).toHaveCount(1);
+}
+export async function closeTool(page) {
+  await page.locator('.dlg .no').click();
+  await expect(page.locator('.dlg')).toHaveCount(0);
+}
+// Klappt in den Optionen eine Gruppe auf: look, areas, backup, trash oder privacy.
+export async function group(page, name) {
+  const b = page.locator(`[data-grp="${name}"]`);
+  if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click();
+  await expect(page.locator('#g-' + name)).toBeVisible();
+}
+
 export async function newNote(page, title, body) {
   await tab(page, 'Notizen').click();
   await page.locator('#fab').click();

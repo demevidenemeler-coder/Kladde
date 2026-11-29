@@ -180,7 +180,7 @@ textarea.field.body{min-height:42vh;resize:none;font-family:var(--read);font-siz
 .today button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:8px 0;border-top:1px solid var(--line);font-size:16px}
 .today button:first-of-type{border-top:0}
 .today button span:last-child{color:var(--muted);white-space:nowrap}
-.today button .hot{color:var(--red);font-weight:700}
+.today button span.hot:last-child{color:var(--red);font-weight:700}
 .cl{margin-top:8px;display:grid;gap:2px}
 .cli{display:flex;align-items:flex-start;gap:10px;font-size:16px;padding:3px 0;text-align:left;width:100%}
 .ck{flex:none;width:20px;height:20px;margin-top:1px;border:2px solid var(--muted);border-radius:6px;display:grid;place-items:center}
@@ -479,6 +479,55 @@ body.dragging .fchip.over svg{color:var(--ink)}
 #ghost span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ghost.hit{background:var(--ink);color:var(--card)}
 
+/* ===== Datum in Notizen ===== */
+.due{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.due svg{flex:none;width:16px;height:16px}
+.due.hot{color:var(--red)}
+html[data-view="tiles"] .item .due{order:2}
+
+/* ===== Aufgeräumte Notiz: Leiste unten, kleine Fenster ===== */
+.nbar{flex:none;background:var(--card);border-top:1px solid var(--line);padding:4px 8px calc(env(safe-area-inset-bottom,0px) + 4px)}
+.nbar[hidden]{display:none}
+.nbar .in{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;max-width:620px;margin:0 auto}
+.nbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;border-radius:12px;font-size:12px;font-weight:600;color:var(--muted)}
+.nbar button:active{background:var(--ink-weak)}
+.nbar button svg{width:22px;height:22px}
+.nbar button.on{color:var(--ink)}
+.nbar .dot{width:22px;height:22px;border-radius:50%;background:var(--c)}
+.nsum{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.nsum[hidden],#clbox[hidden]{display:none}
+#clbox .lbl{margin-top:20px}
+.tag{max-width:100%;overflow-wrap:anywhere}
+.nsum button{display:flex;align-items:center;gap:6px;max-width:100%;min-height:36px;padding:4px 12px;border-radius:999px;background:var(--ink-weak);color:var(--ink);font-size:14px;font-weight:600;text-align:left}
+.nsum button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nsum button svg{flex:none;width:16px;height:16px}
+.nsum button i{flex:none;width:14px;height:14px;border-radius:50%;background:var(--c)}
+.nsum button.hot{color:var(--red)}
+.rtbar{gap:5px}
+@media(max-width:359px){.rtbar{gap:3px}.rtbar button{min-width:34px;padding:0 6px}.rtbar .fsz{min-width:36px}}
+.rtbar [data-cl] svg{display:block}
+.dlg .ewin h3+.lbl{display:none}
+.dlg .ewin h3{margin-bottom:14px}
+.dlg .ewin .switch{margin-top:0}
+.dlg .ewin .nacts{margin-top:0}
+.dlg .ewin .nacts .btn{margin-top:12px}
+.dlg .ewin .del-wrap{margin-top:0;padding-top:0;border:0}
+.dlg .ewin #chosen:not(:empty){margin-top:10px}
+
+/* ===== Optionen in Gruppen ===== */
+.panel .gh{margin:-16px}
+.gh button{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 16px;text-align:left;border-radius:14px}
+.gh button:active{background:var(--ink-weak)}
+.gh button>span{flex:1;min-width:0}
+.gh strong{display:block;font-size:18px;font-weight:700}
+.gh small{display:block;margin-top:2px;font-size:14px;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
+.gh small.warn{color:var(--red)}
+.gh svg{flex:none;width:20px;height:20px;color:var(--muted);transition:transform .15s}
+.gh button[aria-expanded="true"] svg{transform:rotate(180deg)}
+.gbody{padding-top:24px}
+.gbody[hidden]{display:none}
+.gbody h3{margin:26px 0 6px;font-size:16px}
+
 /* ===== Archiv und Suche ===== */
 mark{background:#FFE066;color:#161A26;border-radius:3px;padding:0 1px;margin:0 -1px}
 #sfb{position:relative}
@@ -523,13 +572,14 @@ mark{background:#FFE066;color:#161A26;border-radius:3px;padding:0 1px;margin:0 -
     <button class="save" id="save">Fertig</button>
   </div>
   <div class="efields" id="efields"></div>
+  <div class="nbar" id="nbar" role="toolbar" aria-label="Notiz einstellen" hidden></div>
 </div>
 
 <input type="file" id="file" accept=".json,application/json" hidden>
 
 <script>
 (function(){
-const VERSION='21';
+const VERSION='23';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -551,7 +601,7 @@ const secById=id=>SECTIONS.find(s=>s.id===id);
 const secOfKind=k=>SECTIONS.find(s=>s.kind===k);
 
 /* ---------- Einstellungen ---------- */
-const DEFAULTS={theme:'auto',fontSize:'m',previewLines:2,sections:{notes:true,counters:true,dreams:true,contracts:true},startTab:'last',showToday:true,trashDays:30,backupDays:7,backupVia:'share',backupEncrypt:false,view:'tiles',noteSort:'updated'};
+const DEFAULTS={theme:'auto',fontSize:'m',previewLines:2,sections:{notes:true,counters:true,dreams:true,contracts:true},startTab:'last',showToday:true,trashDays:30,backupDays:7,backupVia:'share',backupEncrypt:false,view:'tiles',noteSort:'updated',sorts:{}};
 const FS={s:.9,m:1,l:1.15,xl:1.3}, FS_ORDER=['s','m','l','xl'], FS_LABEL={s:'Klein',m:'Normal',l:'Groß',xl:'Riesig'};
 let S=JSON.parse(JSON.stringify(DEFAULTS));
 try{const s=JSON.parse(localStorage.getItem(LSS)||'null');if(s)S={...S,...s,sections:{...DEFAULTS.sections,...(s.sections||{})}}}catch(e){}
@@ -740,6 +790,21 @@ function span(a,b){
   return o.join(', ');
 }
 const T=n=>Math.abs(n)===1?'Tag':'Tage';
+/* Datum einer Notiz (due, „JJJJ-MM-TT“). Aus einer Sicherung kann dort alles Mögliche stehen, darum gilt nur ein echtes Datum. */
+function dueOf(i){
+  if(typeof i.due!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(i.due))return null;
+  const p=P(i.due);
+  return p.y>=1900&&p.m>=1&&p.m<=12&&p.d>=1&&p.d<=dim(p.y,p.m)?p:null;
+}
+function dueText(i){
+  const p=dueOf(i);if(!p)return null;
+  const t=P(today()),k=diff(t,p),day=fmt(p,p.y!==t.y);
+  return{l:k<0?'Überfällig: '+day:k===0?'Heute':k===1?'Morgen':day,hot:k<=0};
+}
+function dueLine(i){
+  const d=dueText(i);
+  return d?`<div class="due${d.hot?' hot':''}">${svg(CAL_ICON,2.2)}<span>${d.l}</span></div>`:'';
+}
 const inDays=n=>n===0?'heute':n===1?'morgen':'in '+n+' Tagen';
 
 /* ---------- Zähler ---------- */
@@ -893,22 +958,30 @@ const isFolder=f=>!!f&&f.kind==='folder'&&!f.deletedAt;
 const foldersOf=sec=>Object.values(items).filter(f=>isFolder(f)&&f.sec===sec).sort((a,b)=>posOr(a,1e15)-posOr(b,1e15)||byName(a,b));
 const byName=(a,b)=>a.name.localeCompare(b.name,'de',{numeric:true});
 /* Eigene Reihenfolge: pos ist der Platz, posAt der Zeitpunkt des Sortierens. Wie beim Verschieben bleibt updatedAt unverändert.
-   Ordner ohne pos stehen hinten nach Alphabet, Notizen ohne pos kommen nach oben. */
+   Ordner ohne pos stehen hinten nach Alphabet, Einträge ohne pos kommen nach oben. Jeder Bereich zählt für sich. */
 const hasPos=i=>typeof i.pos==='number'&&Number.isFinite(i.pos);
 const posOr=(i,d)=>hasPos(i)?i.pos:d;
 const byUpdated=(a,b)=>(b.updatedAt||0)-(a.updatedAt||0);
 const byPos=(a,b)=>a.pos-b.pos||byUpdated(a,b)||(a.id<b.id?-1:1);
-const allNotes=()=>Object.values(items).filter(i=>i.kind==='note');
-const SORTS=[['updated','Zuletzt geändert','Neueste Änderung zuerst'],['title','Nach Titel','Von A bis Z'],['manual','Eigene Reihenfolge','Karte gedrückt halten und an die gewünschte Stelle ziehen']];
+const everyOf=k=>Object.values(items).filter(i=>i.kind===k);
+const SORT_MAN=['manual','Eigene Reihenfolge','Karte gedrückt halten und an die gewünschte Stelle ziehen'];
+const SORTS=[['updated','Zuletzt geändert','Neueste Änderung zuerst'],['title','Nach Titel','Von A bis Z'],SORT_MAN];
+const SORT_AUTO={counters:'Nach Datum, in Gruppen wie „Demnächst“',dreams:'Neueste Nacht zuerst, nach Monaten',contracts:'Nächste Frist zuerst, in Gruppen'};
+const sortsOf=sec=>sec==='notes'?SORTS:[['auto','Automatisch',SORT_AUTO[sec]],SORT_MAN];
+const sortMode=sec=>sec==='notes'?noteSort():S.sorts&&S.sorts[sec]==='manual'?'manual':'auto';
+const isMan=sec=>sortMode(sec)==='manual';
+/* Anpinnen gibt es nur bei Notizen und Zählern */
+const isPinned=i=>(i.kind==='note'||i.kind==='counter')&&!!i.pinned;
+const byManual=(a,b)=>(isPinned(b)-isPinned(a))||byPos(a,b);
 const noteSort=()=>SORTS.some(x=>x[0]===S.noteSort)?S.noteSort:'updated';
 function noteCmp(){
   const m=noteSort();
   const f=m==='manual'?byPos:m==='title'?(a,b)=>noteTitle(a).localeCompare(noteTitle(b),'de',{numeric:true})||byUpdated(a,b):byUpdated;
   return(a,b)=>(!!b.pinned-!!a.pinned)||f(a,b);
 }
-function ensurePos(){
-  const miss=allNotes().filter(i=>!hasPos(i));if(!miss.length)return;
-  let min=allNotes().reduce((m,i)=>Math.min(m,posOr(i,m)),0);
+function ensurePos(kind){
+  const all=everyOf(kind),miss=all.filter(i=>!hasPos(i));if(!miss.length)return;
+  let min=all.reduce((m,i)=>Math.min(m,posOr(i,m)),0);
   miss.sort(byUpdated).reverse().forEach(i=>{i.pos=--min;if(!+i.posAt)i.posAt=1});
 }
 function setPin(i,on){i.pinned=!!on;i.pinAt=Date.now()}
@@ -945,6 +1018,11 @@ function todayList(){
     else if(c.mode==='since'&&r.ms&&r.ms.hitToday)out.push({id:c.id,t:c.title,l:'🎉 '+r.ms.hitToday,hot:true,k:0});
     else if(c.mode==='since'&&r.ms&&r.ms.next&&r.ms.next.in<=3)out.push({id:c.id,t:c.title,l:r.ms.next.label+' '+inDays(r.ms.next.in),hot:false,k:r.ms.next.in});
   }
+  if(S.sections.notes!==false)for(const n of ofKind('note')){
+    const p=dueOf(n);if(!p)continue;
+    const k=diff(P(today()),p);
+    if(k>=-7&&k<=3)out.push({id:n.id,t:noteTitle(n),l:k<0?(-k)+' '+T(k)+' überfällig':inDays(k),hot:k<=0,k});
+  }
   if(S.sections.contracts!==false)for(const c of ofKind('contract')){
     const r=contractInfo(c);
     if(r.state==='term'&&r.dl<=30)out.push({id:c.id,t:c.title,l:'Kündigungsfrist '+inDays(r.dl),hot:r.dl<=7,k:r.dl});
@@ -975,7 +1053,7 @@ function render(){
     const k=searching()?live().filter(i=>{const x=secOfKind(i.kind);return x&&S.sections[x.id]!==false&&hit(i)}).length:viewKind(sec.kind).length;
     $('#sub').textContent=searching()?k+' Treffer insgesamt':inArch()?k+' im Archiv':k+' '+(k===1?sec.one:sec.many);
   }
-  else $('#sub').textContent='Darstellung, Bereiche, Papierkorb und Sicherung';
+  else $('#sub').textContent='Tippe auf eine Gruppe, um sie zu öffnen';
   $('#tools').hidden=!sec;$('#fab').hidden=!sec||inArch();
   if(sec){$('#fabl').textContent=sec.fab;$('#q').placeholder='Überall suchen'}
   drawVT();
@@ -1123,30 +1201,40 @@ function drawVT(){
 }
 const SORT_I=svg('<path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/>',2.2);
 function drawSort(){
-  const b=$('#sortb');b.hidden=tab!=='notes';
+  const b=$('#sortb');b.hidden=!secById(tab);
   if(b.hidden)return;
-  const t=SORTS.find(x=>x[0]===noteSort())[1];
+  const t=sortsOf(tab).find(x=>x[0]===sortMode(tab))[1];
   b.innerHTML=SORT_I+`<span>${t}</span>`;b.setAttribute('aria-label','Sortierung: '+t);
 }
-function setSort(m){
-  if(m==='manual'&&!allNotes().some(hasPos)){
-    /* Beim ersten Mal so anfangen, wie die Notizen gerade stehen, damit nichts springt */
-    allNotes().sort(noteCmp()).forEach((i,k)=>{i.pos=k;if(!+i.posAt)i.posAt=1});
+/* Alle Einträge eines Bereichs so, wie sie ohne eigene Reihenfolge stehen */
+function autoOrder(kind){
+  const l=everyOf(kind);
+  if(kind==='counter')return counterGroups(l).flatMap(g=>g[1]);
+  if(kind==='contract')return contractGroups(l).flatMap(g=>g[1].map(x=>x[0]));
+  return l.sort(kind==='dream'?byNight:noteCmp());
+}
+function setSort(sec,m){
+  const kind=secById(sec).kind;
+  if(m==='manual'&&!everyOf(kind).some(hasPos)){
+    /* Beim ersten Mal so anfangen, wie die Karten gerade stehen, damit nichts springt */
+    autoOrder(kind).forEach((i,k)=>{i.pos=k;if(!+i.posAt)i.posAt=1});
     save();
   }
-  S.noteSort=m;saveSettings();render();
+  if(sec==='notes')S.noteSort=m;else S.sorts={...S.sorts,[sec]:m};
+  saveSettings();render();
   if(m==='manual')toast('Karte gedrückt halten und an die gewünschte Stelle ziehen');
 }
 $('#sortb').onclick=()=>{
+  const sec=secById(tab);if(!sec)return;
   const d=document.createElement('div');d.className='dlg';
-  d.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Notizen sortieren"><h3>Notizen sortieren</h3><p>Angepinnte Notizen stehen immer oben.</p>
-    <div class="modes" role="radiogroup">${SORTS.map(x=>`<button class="mode" role="radio" data-sort="${x[0]}" aria-checked="${x[0]===noteSort()}"><span class="dot"></span><span><strong>${x[1]}</strong><small>${x[2]}</small></span></button>`).join('')}</div>
+  d.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="${sec.title} sortieren"><h3>${sec.title} sortieren</h3>${sec.id==='notes'||sec.id==='counters'?`<p>Angepinnte ${sec.title} stehen immer oben.</p>`:''}
+    <div class="modes" role="radiogroup">${sortsOf(sec.id).map(x=>`<button class="mode" role="radio" data-sort="${x[0]}" aria-checked="${x[0]===sortMode(sec.id)}"><span class="dot"></span><span><strong>${x[1]}</strong><small>${x[2]}</small></span></button>`).join('')}</div>
     <div class="acts" style="grid-template-columns:1fr"><button class="no">Abbrechen</button></div></div>`;
   document.body.appendChild(d);
   d.onclick=e=>{
     if(e.target===d||e.target.closest('.no')){d.remove();return}
     const b=e.target.closest('[data-sort]');
-    if(b){d.remove();setSort(b.dataset.sort)}
+    if(b){d.remove();setSort(sec.id,b.dataset.sort)}
   };
   d.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();d.remove()}};
   d.querySelector('.no').focus();
@@ -1375,6 +1463,7 @@ function noteCard(n){
   const done=cl.filter(x=>x.done).length;
   const wc=wordCount(body);
   return `<div class="item" data-id="${esc(n.id)}"${colorAttr(n.color)} role="button" tabindex="0"><div class="row"><h3>${n.pinned?PIN:''}${esc(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short'})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
+    ${dueLine(n)}
     ${prev?`<p class="preview">${esc(searchPrev(prev))}</p>`:''}
     ${cl.length?`<div class="cl"><div class="prog">${done} von ${cl.length} erledigt</div>${cl.slice(0,5).map(x=>`<button class="cli" role="checkbox" aria-checked="${!!x.done}" data-note="${esc(n.id)}" data-check="${esc(x.id)}"><span class="ck">${TICK}</span><span class="t">${esc(x.text)}</span></button>`).join('')}${cl.length>5?`<div class="more">+ ${cl.length-5} weitere</div>`:''}</div>`:''}
     ${(n.tags||[]).length?`<div class="tags">${n.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:''}${folderTag(n)}</div>`;
@@ -1383,10 +1472,10 @@ function renderNotes(){
   let l=inFolder(viewKind('note')).filter(hit);
   if(tagFilter)l=l.filter(n=>(n.tags||[]).some(t=>same(t,tagFilter)));
   if(colorFilter)l=l.filter(n=>n.color===colorFilter);
-  if(noteSort()==='manual')ensurePos();
+  if(isMan('notes'))ensurePos('note');
   l.sort(noteCmp());
   if(!l.length)return emptyMsg(secById('notes'),viewKind('note').length,'Tippe unten rechts auf „Neue Notiz“, um loszuschreiben.');
-  $('#main').innerHTML='<ul class="list'+(noteSort()==='manual'?' man':'')+'">'+l.map(n=>wrap(n,noteCard(n))).join('')+'</ul>';
+  $('#main').innerHTML='<ul class="list'+(isMan('notes')?' man':'')+'">'+l.map(n=>wrap(n,noteCard(n))).join('')+'</ul>';
 }
 
 /* Zähler */
@@ -1401,15 +1490,22 @@ function counterCard(c){
     ${c.note?`<p class="preview">${esc(c.note)}</p>`:''}${folderTag(c)}</div>
     <div class="num"><b>${r.num}</b><span>${esc(r.unit)}</span></div></div>`;
 }
+function manList(l,card){
+  ensurePos(l[0].kind);
+  return'<ul class="list man">'+l.sort(byManual).map(i=>wrap(i,card(i))).join('')+'</ul>';
+}
+function counterGroups(all){
+  const rest=all.filter(c=>!c.pinned);
+  return[['Angepinnt',all.filter(c=>c.pinned).sort((a,b)=>calc(a).k-calc(b).k)],
+    ['Demnächst',rest.filter(c=>c.mode!=='since').sort((a,b)=>calc(a).k-calc(b).k)],
+    ['Läuft seit',rest.filter(c=>c.mode==='since').sort((a,b)=>calc(b).k-calc(a).k)]];
+}
 function renderCounters(){
   const all=inFolder(viewKind('counter')).filter(hit).filter(c=>!colorFilter||c.color===colorFilter);
   if(!all.length)return emptyMsg(secById('counters'),viewKind('counter').length,'Ein Zähler zeigt dir, wie viele Tage seit oder bis zu einem Datum vergehen. Tippe unten rechts auf „Neuer Zähler“.');
-  const pinned=all.filter(c=>c.pinned).sort((a,b)=>calc(a).k-calc(b).k);
-  const rest=all.filter(c=>!c.pinned);
-  const up=rest.filter(c=>c.mode!=='since').sort((a,b)=>calc(a).k-calc(b).k);
-  const since=rest.filter(c=>c.mode==='since').sort((a,b)=>calc(b).k-calc(a).k);
+  if(isMan('counters')){$('#main').innerHTML=manList(all,counterCard);return}
   const grp=(t,l)=>l.length?`<h2 class="group">${t}</h2><ul class="list">${l.map(c=>wrap(c,counterCard(c))).join('')}</ul>`:'';
-  $('#main').innerHTML=grp('Angepinnt',pinned)+grp('Demnächst',up)+grp('Läuft seit',since);
+  $('#main').innerHTML=counterGroups(all).map(g=>grp(...g)).join('');
 }
 
 /* Träume */
@@ -1421,17 +1517,18 @@ function dreamCard(d){
   const prev=title?text:text.split('\n').slice(1).join('\n').trim()||(text.length>80?text.slice(80):'');
   const meta=[m&&m[0]!=='neutral'?`<span class="pill m" style="--c:${moodVar(m)}">${m[1]}</span>`:'',d.lucid?'<span class="pill">Klartraum</span>':'',d.recurring?'<span class="pill">Wiederkehrend</span>':''].join('');
   return `<div class="item dream" data-id="${esc(d.id)}"${m&&m[2]?colorAttr(m[2]):''} role="button" tabindex="0">
-    <div class="dday"><b>${p.d}</b><span>${WD[new Date(U(p)).getUTCDay()]}</span></div>
+    <div class="dday"><b>${p.d}</b><span>${WD[new Date(U(p)).getUTCDay()]}</span>${isMan('dreams')?`<span>${new Date(U(p)).toLocaleDateString('de-DE',{month:'short',year:'numeric',timeZone:'UTC'})}</span>`:''}</div>
     <div class="dinfo"><h3>${esc(head)}</h3>${prev?`<p class="preview">${esc(searchPrev(prev))}</p>`:''}
     ${meta?`<div class="dmeta">${meta}</div>`:''}
     ${(d.symbols||[]).length?`<div class="tags">${d.symbols.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</div>`:''}${folderTag(d)}</div></div>`;
 }
+const byNight=(a,b)=>(b.date||'').localeCompare(a.date||'')||((b.updatedAt||0)-(a.updatedAt||0));
 function renderDreams(){
   const allD=viewKind('dream');
   let l=inFolder(allD).filter(hit);
   if(colorFilter)l=l.filter(d=>d.mood===colorFilter);
   if(tagFilter)l=l.filter(d=>(d.symbols||[]).some(s=>same(s,tagFilter)));
-  l.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||((b.updatedAt||0)-(a.updatedAt||0)));
+  l.sort(byNight);
   let h='';
   if(allD.length>=3&&!searching()&&!inArch()&&!colorFilter&&!tagFilter&&!activeFolder()){
     const ym=today().slice(0,7),month=allD.filter(d=>(d.date||'').startsWith(ym)).length,lucid=allD.filter(d=>d.lucid).length;
@@ -1443,6 +1540,7 @@ function renderDreams(){
     if(!allD.length&&!activeFolder()){$('#main').innerHTML=`<div class="empty"><strong>Noch keine Träume</strong><p>Schreib deinen Traum gleich nach dem Aufwachen auf – nach wenigen Minuten ist das meiste vergessen. Tippe unten rechts auf „Neuer Traum“.</p></div>`;return}
     $('#main').innerHTML=h+noHits();return;
   }
+  if(isMan('dreams')){$('#main').innerHTML=h+manList(l,dreamCard);return}
   let cur='';
   for(const d of l){
     const key=(d.date||today()).slice(0,7);
@@ -1461,6 +1559,12 @@ function contractCard(c,info){
       <div class="kline">${esc(r.label)}</div>${r.sub?`<div class="extra">${esc(r.sub)}</div>`:''}${folderTag(c)}</div>
     ${+c.cost?`<div class="num money"><b>${money(c.cost)}</b><span>${iv[1]}</span></div>`:''}</div>`;
 }
+function contractGroups(l){
+  const rows=l.map(c=>[c,contractInfo(c)]).sort((a,b)=>a[1].rank-b[1].rank||((a[1].k??1e9)-(b[1].k??1e9))||(a[0].title||'').localeCompare(b[0].title||'','de'));
+  return[['Frist in den nächsten 60 Tagen',rows.filter(x=>x[1].rank===0)],
+    ['Laufende Verträge',rows.filter(x=>x[1].rank>=1&&x[1].rank<=3)],
+    ['Gekündigt und beendet',rows.filter(x=>x[1].rank>=4)]];
+}
 function renderContracts(){
   const allC=viewKind('contract');
   let l=inFolder(allC).filter(hit);
@@ -1476,37 +1580,35 @@ function renderContracts(){
       ${byCat.length>1?`<div class="cats">${byCat.map(x=>`<div class="cat"><div><span>${esc(x.k[1])}</span><span>${money(x.v)}</span></div><div class="bar"><i style="width:${Math.max(4,x.v/max*100)}%"></i></div></div>`).join('')}</div>`:''}</div>`;
   }
   if(!l.length){$('#main').innerHTML=h+noHits();return}
-  const rows=l.map(c=>[c,contractInfo(c)]).sort((a,b)=>a[1].rank-b[1].rank||((a[1].k??1e9)-(b[1].k??1e9))||(a[0].title||'').localeCompare(b[0].title||'','de'));
+  if(isMan('contracts')){$('#main').innerHTML=h+manList(l,c=>contractCard(c));return}
   const grp=(t,list)=>list.length?`<h2 class="group">${t}</h2><ul class="list">${list.map(([c,r])=>wrap(c,contractCard(c,r))).join('')}</ul>`:'';
-  h+=grp('Frist in den nächsten 60 Tagen',rows.filter(x=>x[1].rank===0));
-  h+=grp('Laufende Verträge',rows.filter(x=>x[1].rank>=1&&x[1].rank<=3));
-  h+=grp('Gekündigt und beendet',rows.filter(x=>x[1].rank>=4));
-  $('#main').innerHTML=h;
+  $('#main').innerHTML=h+contractGroups(l).map(g=>grp(...g)).join('');
 }
 
 /* ---------- Einstellungen ---------- */
 function seg(key,opts,cur){return `<div class="seg2" role="group">${opts.map(([v,l])=>`<button data-set="${key}" data-val="${v}" aria-pressed="${String(cur)===String(v)}">${l}</button>`).join('')}</div>`}
+/* Alle Gruppen stehen immer in der Seite, zugeklappte sind nur ausgeblendet. Offene bleiben offen, bis die App neu startet. */
+const setOpen=new Set();
+function setGroup(id,title,info,html,warn){
+  const on=setOpen.has(id);
+  return`<div class="panel"${id==='privacy'?' id="privacy"':''}><h2 class="gh"><button type="button" data-grp="${id}" aria-expanded="${on}" aria-controls="g-${id}"><span><strong>${title}</strong><small${warn?' class="warn"':''}>${info}</small></span>${svg('<path d="M6 9l6 6 6-6"/>',2.2)}</button></h2><div class="gbody" id="g-${id}"${on?'':' hidden'}>${html}</div></div>`;
+}
 function renderSettings(){
   const lb=lastBackup(),tr=trashed(),td=+S.trashDays||30;
   const counts=SECTIONS.map(s=>`<div class="stat"><span>${s.title}</span><span>${allOfKind(s.kind).length}</span></div>`).join('');
+  const late=!lb||daysSince(lb)>=(+S.backupDays||14);
+  const ago=!lb?'Noch keine Sicherungsdatei':'Letzte Sicherungsdatei '+(daysSince(lb)===0?'heute':'vor '+daysSince(lb)+(daysSince(lb)===1?' Tag':' Tagen'));
   $('#main').innerHTML=`
-  <div class="panel"><h2>Darstellung</h2>
+  ${setGroup('look','Aussehen','Ansicht, Farbmodus, Schriftgröße',`
     <div class="setrow"><b>Ansicht</b><small>Kacheln sehen aus wie Post-its. Die Liste zeigt mehr Text pro Eintrag.</small>${seg('view',[['tiles','Kacheln'],['list','Liste']],S.view==='list'?'list':'tiles')}</div>
     <div class="setrow"><b>Farbmodus</b>${seg('theme',[['auto','Automatisch'],['light','Hell'],['dark','Dunkel']],S.theme)}</div>
     <div class="setrow"><b>Schriftgröße</b><small>Für Notizen, Träume und Vorschauen</small>${seg('fontSize',FS_ORDER.map(k=>[k,FS_LABEL[k]]),S.fontSize)}</div>
-    <div class="setrow"><b>Vorschau in der Liste</b><small>Wie viele Zeilen einer Notiz in der Liste zu sehen sind</small>${seg('previewLines',[[2,'2'],[4,'4'],[8,'8'],['all','Alles']],S.previewLines)}</div>
-  </div>
-  <div class="panel"><h2>Bereiche</h2><p>Was du ausschaltest, verschwindet aus der Leiste unten. Die Einträge bleiben gespeichert.</p>
+    <div class="setrow"><b>Vorschau in der Liste</b><small>Wie viele Zeilen einer Notiz in der Liste zu sehen sind</small>${seg('previewLines',[[2,'2'],[4,'4'],[8,'8'],['all','Alles']],S.previewLines)}</div>`)}
+  ${setGroup('areas','Bereiche und Start','Was du siehst und was zuerst erscheint',`<p>Was du ausschaltest, verschwindet aus der Leiste unten. Die Einträge bleiben gespeichert.</p>
     ${SECTIONS.map(s=>`<button class="switch" role="switch" data-sec="${s.id}" aria-checked="${S.sections[s.id]!==false}"><span>${s.title}</span><i></i></button>`).join('')}
     <div class="setrow"><b>Beim Öffnen zeigen</b><select class="field" id="startsel"><option value="last">Zuletzt benutzten Bereich</option>${enabled().map(s=>`<option value="${s.id}"${S.startTab===s.id?' selected':''}>${s.title}</option>`).join('')}</select></div>
-    <button class="switch" role="switch" data-flag="showToday" aria-checked="${!!S.showToday}"><span>Kasten „Heute und die nächsten Tage“</span><i></i></button>
-  </div>
-  <div class="panel"><h2>Papierkorb</h2>
-    <div class="setrow"><b>Gelöschtes aufheben für</b>${seg('trashDays',[[7,'7 Tage'],[30,'30 Tage'],[90,'90 Tage']],td)}</div>
-    ${tr.length?`<div class="trash" style="margin-top:12px">${tr.map(i=>{const left=Math.max(0,td-daysSince(i.deletedAt));return`<div class="trow"><strong>${esc(itemTitle(i))}</strong><small>${KIND_ONE[i.kind]}, wird ${left<=1?'morgen':'in '+left+' Tagen'} endgültig entfernt</small><div class="tacts"><button class="r" data-restore="${esc(i.id)}">Wiederherstellen</button><button class="d" data-purge="${esc(i.id)}">Endgültig löschen</button></div></div>`}).join('')}</div>
-    <button class="btn danger" id="empty">Papierkorb leeren</button>`:'<p style="margin-top:12px">Der Papierkorb ist leer.</p>'}
-  </div>
-  <div class="panel"><h2>Sicherung</h2>
+    <button class="switch" role="switch" data-flag="showToday" aria-checked="${!!S.showToday}"><span>Kasten „Heute und die nächsten Tage“</span><i></i></button>`)}
+  ${setGroup('backup','Sicherung',ago,`
     <p>Deine Einträge liegen nur auf diesem Gerät. Gegen Handy-Verlust schützt nur eine Sicherungsdatei außerhalb des Handys, z. B. in Google Drive.</p>
     <div style="margin-top:10px">${counts}<div class="stat"><span>Letzte Sicherungsdatei</span><span class="${!lb||daysSince(lb)>=(+S.backupDays||14)?'warn':'ok'}">${lb?(daysSince(lb)===0?'heute':'vor '+daysSince(lb)+(daysSince(lb)===1?' Tag':' Tagen')):'noch nie'}</span></div></div>
     <button class="btn primary" id="bsave">${svg('<path d="M12 3v12M7 10l5 5 5-5M5 19h14"/>',2.2)}Jetzt sichern</button>
@@ -1514,13 +1616,15 @@ function renderSettings(){
     ${canShareFiles()?`<div class="setrow"><b>Sicherung speichern über</b><small>„Teilen“: z. B. Google Drive wählen – Android zeigt es danach ganz oben an.</small>${seg('backupVia',[['share','Teilen (Drive)'],['download','Download-Ordner']],S.backupVia)}</div>`:''}
     ${hasCrypto()?`<button class="switch" role="switch" data-flag="backupEncrypt" aria-checked="${!!S.backupEncrypt}"><span>Sicherungsdatei mit Passwort verschlüsseln<small style="display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px">Vergisst du das Passwort, ist die Sicherung unbrauchbar. Die automatischen Tageskopien in der App bleiben unverschlüsselt, sie verlassen dein Gerät nie.</small></span><i></i></button>`:''}
     <div class="setrow"><b>Beim Öffnen fragen, wenn fällig nach</b><small>Ein Tipp auf „Jetzt sichern“ genügt dann.</small>${seg('backupDays',[[7,'7 Tage'],[14,'14 Tage'],[30,'30 Tage'],[0,'Nie']],+S.backupDays)}</div>
-  </div>
-  <div class="panel"><h2>Automatische Kopien</h2>
+    <h3>Automatische Kopien</h3>
     <p>Die App legt jeden Tag beim ersten Öffnen selbst eine Kopie an und hebt die letzten 7 auf – ohne dass du etwas tun musst. Damit holst du versehentlich Gelöschtes oder einen älteren Stand zurück.</p>
     <p class="warn">Diese Kopien liegen auf dem Handy. Bei Verlust oder Defekt des Handys hilft nur die Sicherungsdatei.</p>
-    <div id="snaps" style="margin-top:8px"><p>Wird geladen …</p></div>
-  </div>
-  <div class="panel" id="privacy"><h2>Datenschutz</h2>
+    <div id="snaps" style="margin-top:8px"><p>Wird geladen …</p></div>`,late)}
+  ${setGroup('trash','Papierkorb',tr.length?tr.length+(tr.length===1?' Eintrag':' Einträge'):'Leer',`
+    <div class="setrow"><b>Gelöschtes aufheben für</b>${seg('trashDays',[[7,'7 Tage'],[30,'30 Tage'],[90,'90 Tage']],td)}</div>
+    ${tr.length?`<div class="trash" style="margin-top:12px">${tr.map(i=>{const left=Math.max(0,td-daysSince(i.deletedAt));return`<div class="trow"><strong>${esc(itemTitle(i))}</strong><small>${KIND_ONE[i.kind]}, wird ${left<=1?'morgen':'in '+left+' Tagen'} endgültig entfernt</small><div class="tacts"><button class="r" data-restore="${esc(i.id)}">Wiederherstellen</button><button class="d" data-purge="${esc(i.id)}">Endgültig löschen</button></div></div>`}).join('')}</div>
+    <button class="btn danger" id="empty">Papierkorb leeren</button>`:'<p style="margin-top:12px">Der Papierkorb ist leer.</p>'}`)}
+  ${setGroup('privacy','Datenschutz','Netzsperre und wo deine Daten liegen',`
     <div class="stat"><span>Netzsperre</span><span id="pnet">wird geprüft …</span></div>
     <div class="stat"><span>Vor Auto-Aufräumen geschützt</span><span id="ppers">…</span></div>
     <div class="setrow"><b>Wo deine Einträge liegen</b><small>Nur im Speicher dieser App auf diesem Gerät: ${esc(countText(countsOf(items)))}, zusammen etwa ${esc(sizeText(new Blob([JSON.stringify(items)]).size))}.</small></div>
@@ -1528,10 +1632,14 @@ function renderSettings(){
     <div class="setrow"><b>Was nur durch dich rausgeht</b><small>Eine Sicherungsdatei, wenn du sie teilst oder speicherst, z. B. auf Google Drive. Mit Passwort-Verschlüsselung ist sie dort unlesbar. Außerdem eine Kalender-Datei, wenn du sie an deine Kalender-App gibst.</small></div>
     <div class="setrow"><b>Teilen an die Kladde</b><small>Text, den du aus anderen Apps an die Kladde teilst, kommt nur auf deinem Handy an. Er wird nicht an GitHub gesendet, solange die App installiert ist und schon einmal geöffnet wurde.</small></div>
     <div class="setrow"><b>Was du trotzdem wissen solltest</b><small>Die Programmdateien lädt dein Handy von GitHub. GitHub sieht, dass die Seite aufgerufen wird, aber keine Einträge. Die App hat keine eigene Sperre: Wer dein entsperrtes Handy hat, kann sie öffnen. Die Tastatur deines Handys (z. B. Diktieren) gehört nicht zur App und hat eigene Regeln.</small></div>
-    <button class="btn secondary" id="pchk">Netzsperre erneut prüfen</button>
-  </div>
+    <button class="btn secondary" id="pchk">Netzsperre erneut prüfen</button>`)}
   <div class="ver">Kladde · Version ${VERSION} · Keine Daten verlassen dein Gerät, außer du sicherst sie selbst</div>`;
   const m=$('#main');
+  m.querySelectorAll('[data-grp]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.grp,on=!setOpen.has(id);
+    if(on)setOpen.add(id);else setOpen.delete(id);
+    b.setAttribute('aria-expanded',on);$('#g-'+id).hidden=!on;
+  });
   m.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.set,v=b.dataset.val;
     S[k]=(k==='theme'||k==='fontSize'||k==='backupVia'||k==='view'||v==='all')?v:+v;
@@ -1670,6 +1778,12 @@ function buildIcs(evts){
 }
 /* Erinnerungen: 09:00 Uhr am jeweiligen Tag. -P13DT15H = 14 Tage vor Mitternacht minus 15 h = 09:00, 14 Tage vorher */
 function icsEventFor(d){
+  if(d.kind==='note'){
+    /* Nur der Titel, nie der Text: Viele Kalender gleichen sich mit dem Internet ab. */
+    const p=dueOf(d);
+    if(!p||diff(P(today()),p)<0)return null;
+    return{uid:d.id,date:p,title:(d.title||'').trim()||'Notiz',desc:'',alarms:['-P1DT15H','PT9H'],hint:'Erinnerung am Vortag und am Tag selbst um 9 Uhr. In den Kalender kommt nur der Titel, nicht der Text der Notiz.'};
+  }
   if(d.kind==='counter'&&d.date&&(d.mode==='until'||d.mode==='yearly')){
     const r=calc(d),title=(d.title||'').trim()||'Termin';
     if(d.mode==='until'){
@@ -1857,6 +1971,7 @@ function openEditor(item,fresh){
   const one=KIND_ONE[draft.kind];
   $('#etitle').textContent=fresh?({note:'Neue Notiz',counter:'Neuer Zähler',dream:'Neuer Traum',contract:'Neuer Vertrag'})[draft.kind]:one+' bearbeiten';
   setStat(draft.archived?'Im Archiv':'');
+  $('#nbar').hidden=draft.kind!=='note';
   ({note:noteForm,counter:counterForm,dream:dreamForm,contract:contractForm})[draft.kind]();
   orig=JSON.stringify(draft);
   origItem=fresh?null:JSON.parse(JSON.stringify(item));
@@ -1951,14 +2066,15 @@ const folderField=()=>`<span class="lbl">Ordner</span><button class="field fopic
 function bindFolder(after){
   const b=$('#fo');
   const draw=()=>{const f=folderOf(draft);b.innerHTML=`${FOLDER}<span>${f?esc(f.name):'Kein Ordner'}</span>`;b.style.setProperty('--c',f&&f.color?`var(--col-${f.color})`:'var(--muted)');b.setAttribute('aria-label','Ordner: '+(f?f.name:'Kein Ordner'))};
-  b.onclick=async()=>{
-    const d0=draft,f=folderOf(d0),cur=f?f.id:'';
-    const id=await pickFolder(secOfKind(d0.kind).id,'In Ordner verschieben',cur);
-    if(id==null||draft!==d0)return;
-    if(id!==cur){setFolder(d0,id);scheduleAuto()}
-    draw();after&&after();
-  };
+  b.onclick=()=>chooseFolder(()=>{draw();after&&after()});
   draw();
+}
+async function chooseFolder(after){
+  const d0=draft,f=folderOf(d0),cur=f?f.id:'';
+  const id=await pickFolder(secOfKind(d0.kind).id,'In Ordner verschieben',cur);
+  if(id==null||draft!==d0)return;
+  if(id!==cur){setFolder(d0,id);scheduleAuto()}
+  after();
 }
 
 /* Tag-Eingabe (Notiz-Tags und Traum-Symbole) */
@@ -1983,6 +2099,62 @@ function bindTags(key,pool,prefix){
 }
 
 /* ---------- Editor: Notiz ---------- */
+/* Alles außer Titel, Text und Checkliste steht in der Leiste unten. Ein Tipp öffnet ein kleines Fenster.
+   Was eingestellt ist, steht kurz unter dem Text und führt beim Antippen in dasselbe Fenster. */
+const TAG_I='<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/>';
+const MORE_I='<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>';
+const COLOR_I='<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>';
+const CHECK_I='<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l3 3 5.5-6.5"/>';
+function drawNbar(){
+  const w=$('#nbar'),sum=$('#nsum');if(!draft||draft.kind!=='note'||!sum)return;
+  const col=COLORS.find(c=>c[0]===draft.color),f=folderOf(draft),tags=draft.tags||[],due=dueText(draft);
+  const b=(k,l,icon,on)=>`<button type="button" data-nb="${k}"${on?' class="on"':''}>${icon}<span>${l}</span></button>`;
+  w.innerHTML='<div class="in">'+b('color','Farbe',col?`<i class="dot" style="--c:var(--col-${col[0]})"></i>`:svg(COLOR_I,2),!!col)+b('folder','Ordner',FOLDER,!!f)+b('tags','Tags',svg(TAG_I,2),!!tags.length)+b('date','Datum',svg(CAL_ICON,2),!!due)+b('more','Mehr',svg(MORE_I,2),false)+'</div>';
+  const c=(k,h,hot)=>`<button type="button" data-nb="${k}"${hot?' class="hot"':''}>${h}</button>`;
+  const out=(draft.pinned?c('more',PIN+'<span>Angepinnt</span>'):'')+(due?c('date',svg(CAL_ICON,2.2)+`<span>${due.l}</span>`,due.hot):'')+(col?c('color',`<i style="--c:var(--col-${col[0]})"></i><span>${col[1]}</span>`):'')+(f?c('folder',FOLDER+`<span>${esc(f.name)}</span>`):'')+tags.map(t=>c('tags',`<span>#${esc(t)}</span>`)).join('');
+  sum.innerHTML=out;sum.hidden=!out;
+  w.onclick=sum.onclick=e=>{const x=e.target.closest('[data-nb]');if(x)openNb(x.dataset.nb)};
+}
+function editWin(title,html){
+  const d0=draft,d=document.createElement('div');d.className='dlg';
+  d.innerHTML=`<div class="box tall ewin" role="dialog" aria-modal="true" aria-label="${title}"><h3>${title}</h3>${html}
+    <div class="acts" style="grid-template-columns:1fr"><button class="no">Fertig</button></div></div>`;
+  document.body.appendChild(d);
+  const close=()=>{
+    /* Ein getipptes Tag geht auch ohne „Hinzufügen“ nicht verloren */
+    const ti=d.querySelector('#ti');if(ti&&ti.value.trim()&&draft===d0)d.querySelector('#tadd').click();
+    d.remove();
+    if(draft===d0){drawNbar();scheduleAuto()}
+  };
+  d.onclick=e=>{if(e.target===d||e.target.closest('.no'))close()};
+  d.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
+  ['input','change','click','keyup'].forEach(ev=>d.addEventListener(ev,()=>{if(d0&&draft===d0)scheduleAuto()}));
+  d.querySelector('.no').focus({preventScroll:true});
+  return close;
+}
+function openNb(k){
+  if(!draft||draft.kind!=='note'||document.querySelector('.dlg'))return;
+  if(k==='folder')chooseFolder(drawNbar);
+  else if(k==='color'){editWin('Farbe',colorPicker());bindColor()}
+  else if(k==='tags'){editWin('Tags',tagBox('tags','Tags','z. B. Arbeit'));bindTags('tags',()=>noteTags(),'#')}
+  else if(k==='date'){
+    editWin('Datum',`<input class="field" id="nd" type="date" aria-label="Datum" min="1900-01-01" max="9999-12-31" value="${dueOf(draft)?esc(draft.due):''}">
+      <button class="addrow" id="ndx" hidden>Datum entfernen</button>
+      <div class="hint" id="ndh" hidden>Die Notiz erscheint damit rechtzeitig bei „Heute und die nächsten Tage“.</div>
+      <div id="calw"></div>`);
+    const drawDue=()=>{const on=!!dueOf(draft);$('#ndx').hidden=!on;$('#ndh').hidden=!on||!S.showToday;calBox()};
+    const setDue=v=>{if(dueOf({due:v}))draft.due=v;else delete draft.due;drawDue()};
+    $('#nd').onchange=e=>setDue(e.target.value);
+    $('#ndx').onclick=()=>{$('#nd').value='';setDue('')};
+    drawDue();
+  }else if(k==='more'){
+    const close=editWin('Mehr',pinSwitch()+'<div class="row2 nacts"><button class="btn secondary" id="ncopy">Kopieren</button><button class="btn secondary" id="ntpl">Als Vorlage</button></div>'+delBtn());
+    const then=fn=>()=>{close();fn()};
+    bindPin();
+    $('#ncopy').onclick=then(copyNote);$('#ntpl').onclick=then(saveTpl);
+    if(!isNew){$('#del').onclick=then(removeFromEditor);$('#earch').onclick=then(archiveFromEditor)}
+  }
+}
 function noteForm(){
   draft.checklist=draft.checklist||[];
   $('#efields').innerHTML=`
@@ -1994,27 +2166,24 @@ function noteForm(){
       <button data-cmd="h3" aria-label="Überschrift" title="Überschrift" style="font-family:var(--ui);font-weight:800">Ü</button>
       <button data-cmd="ul" aria-label="Aufzählung" title="Aufzählung">${svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>')}</button>
       <button data-cmd="ol" aria-label="Nummerierte Liste" title="Nummerierte Liste" style="font-size:14px">1.</button>
+      <button data-cl aria-label="Checkliste: Punkt hinzufügen" title="Checkliste">${svg(CHECK_I,2.2)}</button>
       <span class="gap"></span>
       <button data-fs="-1" class="fsz" aria-label="Schrift kleiner">A−</button>
       <button data-fs="1" class="fsz" aria-label="Schrift größer">A+</button>
     </div>
     <div class="field rt" id="nb" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Notiz" data-ph="Hier schreiben …" spellcheck="true"></div>
     <div class="wc" id="wc"></div>
-    <span class="lbl">Checkliste <span style="font-weight:400">(optional)</span></span>
-    <div id="clw"></div>
-    <button class="addrow" id="cladd">+ Punkt hinzufügen</button>
-    <div id="cld"></div>
-    ${colorPicker()}
-    ${tagBox('tags','Tags <span style="font-weight:400">(optional, zum Sortieren)</span>','z. B. Arbeit')}
-    ${folderField()}
-    ${pinSwitch()}
-    <div class="row2 nacts"><button class="btn secondary" id="ncopy">Kopieren</button><button class="btn secondary" id="ntpl">Als Vorlage</button></div>
-    ${delBtn()}`;
-  $('#ncopy').onclick=copyNote;$('#ntpl').onclick=saveTpl;
+    <div class="nsum" id="nsum" hidden></div>
+    <div id="clbox" hidden>
+      <span class="lbl">Checkliste</span>
+      <div id="clw"></div>
+      <button class="addrow" id="cladd">+ Punkt hinzufügen</button>
+      <div id="cld"></div>
+    </div>`;
   drawTpls();
   const nb=$('#nb');
   nb.innerHTML=sanitize(draft.html||'');
-  $('#nt').oninput=e=>draft.title=e.target.value;
+  $('#nt').oninput=e=>{draft.title=e.target.value};
   nb.addEventListener('input',()=>{syncNote();updateBar()});
   nb.addEventListener('paste',e=>{
     const t=(e.clipboardData||window.clipboardData).getData('text/plain');
@@ -2029,6 +2198,13 @@ function noteForm(){
       const i=Math.min(FS_ORDER.length-1,Math.max(0,FS_ORDER.indexOf(S.fontSize)+ +b.dataset.fs));
       S.fontSize=FS_ORDER[i];saveSettings();applySettings();toast('Schriftgröße: '+FS_LABEL[S.fontSize]);return;
     }
+    if('cl' in b.dataset){
+      /* Einen leeren Punkt weiterbenutzen, statt noch einen anzulegen */
+      const i=draft.checklist.findIndex(x=>!x.done&&!x.text.trim());
+      if(i<0)addItem(draft.checklist.length);else drawList(i);
+      document.activeElement.scrollIntoView({block:'center'});
+      return;
+    }
     if(document.activeElement!==nb){nb.focus();placeCaretEnd(nb)}
     try{document.execCommand('styleWithCSS',false,false)}catch(_){}
     const c=b.dataset.cmd;
@@ -2039,7 +2215,7 @@ function noteForm(){
     syncNote();updateBar();
   };
   $('#cladd').onclick=()=>addItem(draft.checklist.length);
-  bindTags('tags',()=>noteTags(),'#');bindFolder();bindPin();bindColor();bindDel();
+  drawNbar();
   drawList();syncNote();
 }
 function placeCaretEnd(el){const r=document.createRange();r.selectNodeContents(el);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r)}
@@ -2069,6 +2245,7 @@ const GRIP=svg('<path d="M5 8h14M5 12h14M5 16h14"/>',2.2);
 const clSlots=done=>draft.checklist.map((x,i)=>i).filter(i=>!!draft.checklist[i].done===done);
 function drawList(focusAt){
   const w=$('#clw'),wd=$('#cld'),open=clSlots(false),done=clSlots(true);
+  $('#clbox').hidden=!draft.checklist.length;
   const row=(i,grip)=>{const x=draft.checklist[i];return`<div class="clrow">${grip?`<button class="grip" data-i="${i}" aria-label="${esc(x.text||'Punkt')} verschieben">${GRIP}</button>`:''}<button class="cb" aria-pressed="${!!x.done}" aria-label="abhaken" data-i="${i}">${TICK}</button><input data-i="${i}" class="${x.done?'done':''}" value="${esc(x.text)}" placeholder="Punkt" enterkeyhint="next"><button class="x" data-i="${i}" aria-label="Punkt entfernen">×</button></div>`};
   w.innerHTML=open.map(i=>row(i,open.length>1)).join('');
   wd.innerHTML=done.length?`<div class="cldh">Erledigt (${done.length})</div><div class="clrows">${done.map(i=>row(i,done.length>1)).join('')}</div>
@@ -2645,15 +2822,15 @@ function dragEdges(){
   if(l>0)w.scrollLeft-=Math.ceil(Math.min(l,EDGE)/5);
   else if(g>0)w.scrollLeft+=Math.ceil(Math.min(g,EDGE)/5);
 }
-const canReorder=()=>tab==='notes'&&!searching()&&!inArch()&&noteSort()==='manual';
-/* Stelle zwischen den Karten suchen. Angepinnte und andere Notizen bleiben getrennte Gruppen. */
+const canReorder=()=>!!secById(tab)&&!searching()&&!inArch()&&isMan(tab);
+/* Stelle zwischen den Karten suchen. Angepinnte und andere Karten bleiben getrennte Gruppen. */
 function findPlace(){
   for(const dy of [0,-14,14]){
     const el=document.elementFromPoint(dg.x,dg.y+dy),c=el&&el.closest('#main .item[data-id]');
     if(!c)continue;
     const id=c.dataset.id,t=items[id];
-    if(!t||t.kind!=='note'||dg.ids.includes(id))return null;
-    if(!dg.ids.some(x=>items[x]&&!!items[x].pinned===!!t.pinned))return{no:true};
+    if(!t||t.kind!==secById(tab).kind||dg.ids.includes(id))return null;
+    if(!dg.ids.some(x=>items[x]&&isPinned(items[x])===isPinned(t)))return{no:true};
     const r=c.getBoundingClientRect();
     /* Kacheln stehen nebeneinander, in der Liste untereinander */
     return{el:c,id,after:S.view==='list'?dg.y>r.top+r.height/2:dg.x>r.left+r.width/2};
@@ -2669,11 +2846,11 @@ function markPlace(p){
   if(p)p.el.classList.add(p.after?'insa':'insb');
   dg.place=p;dg.msg=msg;drawGhost();
 }
-function reorderNotes(ids,place){
-  ensurePos();
+function reorderCards(ids,place){
   const t=items[place.id];sel=null;
   if(!t){render();return}
-  const seq=allNotes().sort(byPos),mv=new Set(seq.filter(i=>ids.includes(i.id)&&!!i.pinned===!!t.pinned));
+  ensurePos(t.kind);
+  const seq=everyOf(t.kind).sort(byPos),mv=new Set(seq.filter(i=>ids.includes(i.id)&&isPinned(i)===isPinned(t)));
   const next=seq.filter(i=>!mv.has(i));
   next.splice(next.indexOf(t)+(place.after?1:0),0,...mv);
   if(next.every((i,k)=>i===seq[k])){render();return}
@@ -2710,7 +2887,7 @@ function endDrag(drop){
   document.body.classList.remove('dragging');
   $('#folders').classList.remove('float');$('#fwrap').style.height='';
   setTimeout(()=>{lpFired=false},350);
-  if(drop&&!d.over&&d.place){reorderNotes(d.ids,d.place);return}
+  if(drop&&!d.over&&d.place){reorderCards(d.ids,d.place);return}
   if(!drop||!d.over)return;
   if('fnew'in d.over.dataset){
     const sec=tab;
