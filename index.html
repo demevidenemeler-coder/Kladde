@@ -283,6 +283,7 @@ nav .in{grid-template-columns:repeat(var(--n,3),minmax(0,1fr))}
 .rt{min-height:52vh;font-family:var(--read);font-size:calc(18px * var(--fs));line-height:1.6;overflow-wrap:anywhere;outline:none;position:relative;cursor:text;padding:14px 16px}
 .rt:focus{border-color:var(--ink)}
 .rt.empty::before{content:attr(data-ph);color:var(--muted);position:absolute;pointer-events:none}
+.rt.empty{margin-top:0;text-align:left;padding:14px 16px}
 .rt h3{font-family:var(--ui);font-size:1.22em;font-weight:800;margin:.7em 0 .2em;line-height:1.25}
 .rt h3:first-child{margin-top:0}
 .rt ul,.rt ol{padding-left:1.4em;margin:.3em 0}
@@ -368,6 +369,7 @@ textarea.field.dtext{min-height:34vh;resize:none;font-family:var(--read);font-si
 /* ===== Post-it-Kacheln (Ansicht „Kacheln“) ===== */
 .srow{display:flex;gap:8px}
 .srow .search{flex:1;min-width:0}
+.srow .search input{min-width:0}
 .vt{flex:none;width:46px;height:46px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink)}
 .vt svg{width:22px;height:22px}
 html[data-view="tiles"] .list:not(.xres){display:block;column-count:2;column-gap:10px}
@@ -406,12 +408,12 @@ html[data-view="tiles"] .dream .dday span{margin:0}
 /* ===== Mehrfachauswahl ===== */
 .item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #selbar{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);padding:0 8px env(safe-area-inset-bottom,0px)}
-#selbar .in{max-width:620px;margin:0 auto;height:66px;display:flex;align-items:center;gap:4px}
-#selbar button{flex:none;height:52px;min-width:46px;border-radius:12px;padding:0 4px;font-weight:700;font-size:11.5px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
+#selbar .in{max-width:620px;margin:0 auto;height:66px;display:flex;align-items:center;justify-content:space-between;gap:3px}
+#selbar button{flex:none;height:52px;min-width:44px;border-radius:12px;padding:0 3px;font-weight:700;font-size:11.5px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
 #selbar [data-sa="x"]{min-width:40px}
 #selbar button[hidden]{display:none}
 #selbar button svg{width:20px;height:20px}
-#selbar .cnt{flex:1;font-weight:700;font-size:16px;padding:0 4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#selbar .cnt{font-weight:800;font-size:14px;line-height:1}
 #selbar .del{background:var(--red);color:#fff}
 body.selmode .fab{display:none!important}
 body.selmode #main .item[data-id]{position:relative}
@@ -476,6 +478,24 @@ body.dragging .fchip.over svg{color:var(--ink)}
 #ghost svg{flex:none;width:18px;height:18px}
 #ghost span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ghost.hit{background:var(--ink);color:var(--card)}
+
+/* ===== Archiv und Suche ===== */
+mark{background:#FFE066;color:#161A26;border-radius:3px;padding:0 1px;margin:0 -1px}
+#sfb{position:relative}
+#sfb[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.sfbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.sfbar[hidden]{display:none}
+.sfbar button{display:flex;align-items:center;gap:6px;max-width:100%;min-height:36px;padding:4px 12px;border-radius:999px;background:var(--ink-weak);color:var(--ink);font-size:14px;font-weight:600;text-align:left}
+.sfbar button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sfbar button b{font-size:17px;font-weight:400;line-height:1}
+.sfbar i{flex:none;width:14px;height:14px;border-radius:50%;background:var(--c)}
+.dlg .box.tall{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto}
+.dlg .box.tall .lbl{margin:16px 0 8px}
+.dlg .box.tall .chosen{margin-top:0}
+.dlg .box.tall .field{margin-top:0}
+.dlg .box.tall .row2{margin-top:10px}
+.dlg .box.tall .row2 label{font-size:13px;color:var(--muted);min-width:0}
+.dlg .box.tall .row2 .field{margin-top:4px;padding-left:8px;padding-right:8px;min-width:0;width:100%}
 </style>
 </head>
 <body>
@@ -483,7 +503,8 @@ body.dragging .fchip.over svg{color:var(--ink)}
   <h1 id="h1">Notizen</h1>
   <div class="subrow"><div class="sub" id="sub"></div><button class="sortb" id="sortb" type="button" hidden></button></div>
   <div id="tools">
-    <div class="srow"><label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Suchen" autocomplete="off" aria-label="Suchen"></label><button class="vt" id="vt" type="button"></button></div>
+    <div class="srow"><label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Suchen" autocomplete="off" aria-label="Suchen"></label><button class="vt" id="sfb" type="button" aria-label="Suche eingrenzen" title="Suche eingrenzen" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg></button><button class="vt" id="vt" type="button"></button></div>
+    <div class="sfbar" id="sfbar" hidden></div>
     <div id="fwrap"><div class="folders" id="folders" role="group" aria-label="Ordner"></div></div>
     <div class="colors" id="colors"></div>
   </div>
@@ -508,7 +529,7 @@ body.dragging .fchip.over svg{color:var(--ink)}
 
 <script>
 (function(){
-const VERSION='20';
+const VERSION='21';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -549,7 +570,7 @@ applySettings();
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applySettings)}catch(e){}
 
 /* ---------- Daten ---------- */
-let items={}, tab='notes', q='', tagFilter=null, colorFilter=null, folderFilter=null, draft=null, orig='', isNew=false;
+let items={}, tab='notes', q='', tagFilter=null, colorFilter=null, folderFilter=null, archSec=null, draft=null, orig='', isNew=false;
 /* Hauptspeicher: IndexedDB. Spiegel in localStorage (solange klein genug) als Rückfall. */
 let ready=false, savedAt=0, idbBroken=false, writeChain=Promise.resolve();
 const MIRROR_MAX=3500000;
@@ -827,13 +848,41 @@ function contractInfo(c){
 /* ---------- Abfragen ---------- */
 /* Ordner sind keine Einträge: Sie zählen nirgends mit und erscheinen nicht im Papierkorb. */
 const live=()=>Object.values(items).filter(i=>!i.deletedAt&&!isMeta(i));
-const ofKind=k=>live().filter(i=>i.kind===k);
+/* Archivierte Einträge zählen nirgends mit: nicht in den Listen, nicht bei „Heute“ und nicht bei den Vertragskosten.
+   Zu sehen sind sie nur im Archiv und in der Suche. archAt ist wie folderAt ein eigener Zeitpunkt, updatedAt bleibt. */
+const ofKind=k=>live().filter(i=>i.kind===k&&!i.archived);
+const allOfKind=k=>live().filter(i=>i.kind===k);
+const inArch=()=>!!archSec&&archSec===tab&&!searching();
+/* Was der Bereich gerade zeigen soll: beim Suchen alles, sonst entweder das Archiv oder der Rest */
+const viewKind=k=>searching()?allOfKind(k):inArch()?allOfKind(k).filter(i=>i.archived):ofKind(k);
 const trashed=()=>Object.values(items).filter(i=>i.deletedAt&&!isMeta(i)).sort((a,b)=>b.deletedAt-a.deletedAt);
 const hay=i=>[i.title,i.body,i.note,i.text,i.provider,i.number,(i.tags||[]).join(' '),(i.symbols||[]).join(' '),(i.checklist||[]).map(x=>x.text).join(' ')].join(' ').toLowerCase();
-const hit=i=>!q||hay(i).includes(q.toLowerCase());
+/* Suche: Alle Wörter müssen vorkommen, die Reihenfolge ist egal. Dazu kommen die Filter aus „Suche eingrenzen“. */
+const SF0={sec:'',folder:'',color:'',from:'',to:''};
+let sf={...SF0};
+const sfOn=()=>Object.values(sf).some(Boolean);
+const searching=()=>!!q||sfOn();
+const terms=()=>[...new Set(q.toLowerCase().split(/\s+/).filter(Boolean))];
+const isoDay=t=>{const d=new Date(t||0);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const shownColor=i=>i.kind==='dream'?(moodOf(i.mood)||[])[2]:i.kind==='contract'?catOf(i.cat)[2]:i.color;
+function sfHit(i){
+  if(sf.sec&&(secOfKind(i.kind)||{}).id!==sf.sec)return false;
+  if(sf.folder&&i.folderId!==sf.folder)return false;
+  if(sf.color&&shownColor(i)!==sf.color)return false;
+  if(sf.from||sf.to){
+    const d=i.kind==='dream'&&i.date?i.date:isoDay(i.updatedAt);
+    if((sf.from&&d<sf.from)||(sf.to&&d>sf.to))return false;
+  }
+  return true;
+}
+function hit(i){
+  if(!sfHit(i))return false;
+  if(!q)return true;
+  const h=hay(i);return terms().every(t=>h.includes(t));
+}
 const same=(a,b)=>a&&b&&a.toLowerCase()===b.toLowerCase();
 function uniq(list){const m=new Map();list.forEach(t=>m.set(t.toLowerCase(),t));return[...m.values()]}
-const noteTags=(list=ofKind('note'))=>uniq(list.flatMap(n=>n.tags||[])).sort((a,b)=>a.localeCompare(b,'de'));
+const noteTags=(list=allOfKind('note'))=>uniq(list.flatMap(n=>n.tags||[])).sort((a,b)=>a.localeCompare(b,'de'));
 function symbolCounts(list=ofKind('dream')){const m=new Map();list.forEach(d=>(d.symbols||[]).forEach(s=>{const k=s.toLowerCase();const e=m.get(k)||{name:s,n:0};e.n++;m.set(k,e)}));return[...m.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name,'de'))}
 /* Ordner: gelten pro Bereich (sec), eine Ebene. Einträge verweisen mit folderId darauf.
    folderAt merkt sich, wann verschoben wurde. Verschieben ändert updatedAt nicht, damit Datum und Reihenfolge der Einträge bleiben.
@@ -865,7 +914,7 @@ function ensurePos(){
 function setPin(i,on){i.pinned=!!on;i.pinAt=Date.now()}
 function folderOf(i){const f=i.folderId!=null?items[i.folderId]:null,sc=secOfKind(i.kind);return isFolder(f)&&sc&&f.sec===sc.id?f:null}
 /* Gewählter Ordner. Beim Suchen gilt er nicht, denn die Suche geht immer über alles. */
-function activeFolder(){if(q||!folderFilter)return null;const f=items[folderFilter];return isFolder(f)&&f.sec===tab?f:null}
+function activeFolder(){if(searching()||!folderFilter)return null;const f=items[folderFilter];return isFolder(f)&&f.sec===tab?f:null}
 function inFolder(list){const a=activeFolder();return a?list.filter(i=>i.folderId===a.id):list}
 function setFolder(i,id){if(id)i.folderId=id;else delete i.folderId;i.folderAt=Date.now()}
 const inActive=()=>{const a=activeFolder();return a?{folderId:a.id,folderAt:Date.now()}:{}};
@@ -909,26 +958,33 @@ function drawNav(){
   const nav=$('#nav');nav.style.setProperty('--n',tabs.length);
   nav.innerHTML=tabs.map(t=>`<button class="tab" role="tab" data-tab="${t.id}" aria-selected="${t.id===tab}" aria-label="${t.title}">${svg(t.icon)}<span>${t.id==='settings'&&tabs.length>4?'Optionen':t.title}</span></button>`).join('');
 }
-function go(t){exitSel();tab=t;q='';folderFilter=null;colorFilter=null;tagFilter=null;$('#q').value='';try{localStorage.setItem(LST,tab)}catch(e){}render();window.scrollTo(0,0)}
+function go(t){exitSel();tab=t;q='';sf={...SF0};archSec=null;folderFilter=null;colorFilter=null;tagFilter=null;$('#q').value='';try{localStorage.setItem(LST,tab)}catch(e){}render();window.scrollTo(0,0)}
 $('#nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)};
 
 /* ---------- Rendern ---------- */
 function render(){
   endDrag(false);
   if(tab!=='settings'&&!enabled().some(s=>s.id===tab))tab=(enabled()[0]||SETTINGS_TAB).id;
+  if(sf.folder&&!isFolder(items[sf.folder]))sf.folder='';
+  if(sf.sec&&S.sections[sf.sec]===false)sf.sec='';
   drawNav();
   const sec=secById(tab);
+  if(archSec&&(archSec!==tab||!sec||!allOfKind(sec.kind).some(i=>i.archived)))archSec=null;
   $('#h1').textContent=sec?sec.title:'Einstellungen';
-  if(sec){const n=ofKind(sec.kind).length;$('#sub').textContent=n+' '+(n===1?sec.one:sec.many)}
+  if(sec){
+    const k=searching()?live().filter(i=>{const x=secOfKind(i.kind);return x&&S.sections[x.id]!==false&&hit(i)}).length:viewKind(sec.kind).length;
+    $('#sub').textContent=searching()?k+' Treffer insgesamt':inArch()?k+' im Archiv':k+' '+(k===1?sec.one:sec.many);
+  }
   else $('#sub').textContent='Darstellung, Bereiche, Papierkorb und Sicherung';
-  $('#tools').hidden=!sec;$('#fab').hidden=!sec;
-  if(sec){$('#fabl').textContent=sec.fab;$('#q').placeholder='In allen Bereichen suchen'}
+  $('#tools').hidden=!sec;$('#fab').hidden=!sec||inArch();
+  if(sec){$('#fabl').textContent=sec.fab;$('#q').placeholder='Überall suchen'}
   drawVT();
   drawSort();
+  drawSf();
   drawFolders();
   drawFilters();
   let top='';
-  if(sec&&!q){
+  if(sec&&!searching()&&!inArch()){
     const tl=S.showToday?todayList():[];
     if(tl.length)top+=`<div class="today"><h2>Heute und die nächsten Tage</h2>${tl.map(x=>`<button data-id="${esc(x.id)}"><span>${esc(x.t||'Ohne Namen')}</span><span class="${x.hot?'hot':''}">${esc(x.l)}</span></button>`).join('')}</div>`;
     const lb=lastBackup(),total=live().length,bd=+S.backupDays;
@@ -936,28 +992,122 @@ function render(){
   }
   $('#top').innerHTML=top;
   openSwipe=null;
-  ({notes:renderNotes,counters:renderCounters,dreams:renderDreams,contracts:renderContracts,settings:renderSettings})[tab]();
-  if(sec&&q)renderOthers();
+  if(sec&&!searching()&&!inArch()&&!activeFolder()&&!ofKind(sec.kind).length&&allOfKind(sec.kind).length)
+    $('#main').innerHTML='<div class="empty"><strong>Alles ist im Archiv</strong><p>Tippe oben in der Ordnerzeile auf „Archiv“, um es zu öffnen.</p></div>';
+  else({notes:renderNotes,counters:renderCounters,dreams:renderDreams,contracts:renderContracts,settings:renderSettings})[tab]();
+  if(sec&&searching()){if(!sf.sec)renderOthers();markHits()}
   markSel();
   syncBack();
 }
+function around(text){
+  const t=String(text||'').replace(/\s+/g,' ').trim(),l=t.toLowerCase();
+  const at=terms().map(x=>l.indexOf(x)).filter(k=>k>=0);
+  if(!at.length)return '';
+  const k=Math.min(...at),a=Math.max(0,k-30),b=Math.min(t.length,k+90);
+  return(a>0?'…':'')+t.slice(a,b)+(b<t.length?'…':'');
+}
 function snippet(i){
-  const ql=q.toLowerCase();
-  const fields=[i.body,i.text,i.note,i.provider,i.number,(i.checklist||[]).map(x=>x.text).join(' · '),(i.tags||[]).join(' '),(i.symbols||[]).join(' ')];
-  for(const f of fields){
-    const t=String(f||'').replace(/\s+/g,' ').trim(),k=t.toLowerCase().indexOf(ql);
-    if(k>=0){const a=Math.max(0,k-30),b=Math.min(t.length,k+ql.length+60);return(a>0?'…':'')+t.slice(a,b)+(b<t.length?'…':'')}
+  for(const f of [i.body,i.text,i.note,i.provider,i.number,(i.checklist||[]).map(x=>x.text).join(' · '),(i.tags||[]).join(' '),(i.symbols||[]).join(' ')]){
+    const t=around(f);if(t)return t;
   }
   return '';
 }
+/* Beim Suchen zeigt die Vorschau die Stelle mit dem Treffer, wenn er weiter hinten im Text steht */
+function searchPrev(text){
+  if(!q||!text)return text;
+  const l=text.toLowerCase(),at=terms().map(x=>l.indexOf(x)).filter(k=>k>=0);
+  return at.length&&Math.min(...at)>60?around(text):text;
+}
+/* Treffer erst nach dem Zeichnen markieren, und nur in reinem Text. So kann kein Inhalt als Code ausgeführt werden. */
+function markHits(){
+  const ts=terms();if(!ts.length)return;
+  const re=new RegExp(ts.sort((a,b)=>b.length-a.length).map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'gi');
+  document.querySelectorAll('#main .item h3,#main .item .preview,#main .item .cli .t,#main .item .tag,#main .item .when,#main .xhit strong,#main .xhit small').forEach(el=>{
+    const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),list=[];
+    while(w.nextNode())list.push(w.currentNode);
+    list.forEach(node=>{
+      const t=node.nodeValue,f=document.createDocumentFragment();let last=0;
+      for(const m of t.matchAll(re)){
+        f.append(t.slice(last,m.index));
+        const k=document.createElement('mark');k.textContent=m[0];f.append(k);
+        last=m.index+m[0].length;
+      }
+      if(last){f.append(t.slice(last));node.replaceWith(f)}
+    });
+  });
+}
+/* ---------- Suche eingrenzen ---------- */
+const dayLabel=d=>fmtShort(P(d));
+function sfDates(){return sf.from&&sf.to?dayLabel(sf.from)+' bis '+dayLabel(sf.to):sf.from?'Ab '+dayLabel(sf.from):'Bis '+dayLabel(sf.to)}
+function drawSf(){
+  const b=$('#sfb'),w=$('#sfbar'),on=sfOn();
+  b.setAttribute('aria-pressed',on);w.hidden=!on;
+  if(!on){w.innerHTML='';return}
+  const x=(k,label,html='')=>`<button data-sfx="${k}" aria-label="Filter entfernen: ${esc(label)}">${html}<span>${esc(label)}</span><b aria-hidden="true">×</b></button>`;
+  const c=COLORS.find(y=>y[0]===sf.color),f=sf.folder?items[sf.folder]:null;
+  w.innerHTML=(sf.sec?x('sec',secById(sf.sec).title):'')+(f?x('folder',f.name):'')+(c?x('color',c[1],`<i style="--c:var(--col-${c[0]})"></i>`):'')+(sf.from||sf.to?x('date',sfDates()):'');
+}
+$('#sfbar').onclick=e=>{
+  const b=e.target.closest('[data-sfx]');if(!b)return;
+  const k=b.dataset.sfx;
+  if(k==='date')sf.from=sf.to='';else sf[k]='';
+  if(k==='sec')sf.folder='';
+  sel=null;render();
+};
+$('#sfb').onclick=()=>{
+  const v={...sf},t=P(today()),iso=p=>p.y+'-'+String(p.m).padStart(2,'0')+'-'+String(p.d).padStart(2,'0');
+  const RANGES=[['','Egal'],[iso(addDays(t,-6)),'7 Tage'],[iso(addDays(t,-29)),'30 Tage'],[t.y+'-01-01','Dieses Jahr']];
+  const d=document.createElement('div');d.className='dlg';
+  d.innerHTML=`<div class="box tall" role="dialog" aria-modal="true" aria-label="Suche eingrenzen"><h3>Suche eingrenzen</h3><p>Geht auch ohne Suchwort. Archiviertes wird mit durchsucht.</p>
+    <span class="lbl">Bereich</span><div class="chosen" id="sfs"></div>
+    <div id="sfow"><label class="lbl" for="sfo">Ordner</label><select class="field" id="sfo"></select></div>
+    <span class="lbl">Farbe</span><div class="picker"><button class="pick none" data-col="" aria-label="Alle Farben">${TICK}</button>${COLORS.map(([c,name])=>`<button class="pick" data-col="${c}" style="--c:var(--col-${c})" aria-label="${name}">${TICK}</button>`).join('')}</div>
+    <span class="lbl">Zeitraum</span><div class="chosen" id="sfr">${RANGES.map(r=>`<button class="chip opt" data-from="${r[0]}">${r[1]}</button>`).join('')}</div>
+    <div class="row2"><label>Von<input class="field" type="date" id="sff"></label><label>Bis<input class="field" type="date" id="sft"></label></div>
+    <div class="hint">Bei Träumen zählt die Nacht, sonst die letzte Änderung.</div>
+    <div class="acts"><button class="no">Abbrechen</button><button class="yes">Anwenden</button></div>
+    ${sfOn()?'<button class="btn secondary" data-clr>Alle Filter entfernen</button>':''}</div>`;
+  const draw=()=>{
+    d.querySelector('#sfs').innerHTML=[['','Alle'],...enabled().map(x=>[x.id,x.title])].map(x=>`<button class="chip opt" data-fs="${x[0]}" aria-pressed="${v.sec===x[0]}">${x[1]}</button>`).join('');
+    const secs=enabled().filter(x=>!v.sec||x.id===v.sec),fl=secs.flatMap(x=>foldersOf(x.id).map(f=>[f.id,(v.sec?'':x.title+': ')+f.name]));
+    if(!fl.some(f=>f[0]===v.folder))v.folder='';
+    d.querySelector('#sfow').hidden=!fl.length;
+    d.querySelector('#sfo').innerHTML=[['','Alle'],...fl].map(f=>`<option value="${esc(f[0])}"${f[0]===v.folder?' selected':''}>${esc(f[1])}</option>`).join('');
+    d.querySelectorAll('.pick').forEach(b=>b.setAttribute('aria-checked',b.dataset.col===v.color));
+    d.querySelectorAll('[data-from]').forEach(b=>b.setAttribute('aria-pressed',!v.to&&b.dataset.from===v.from));
+    d.querySelector('#sff').value=v.from;d.querySelector('#sft').value=v.to;
+  };
+  const apply=next=>{
+    d.remove();sel=null;sf=next;colorFilter=null;tagFilter=null;
+    if(sf.from&&sf.to&&sf.from>sf.to)[sf.from,sf.to]=[sf.to,sf.from];
+    if(sf.folder&&isFolder(items[sf.folder]))sf.sec=items[sf.folder].sec;
+    if(sf.sec&&sf.sec!==tab){tab=sf.sec;try{localStorage.setItem(LST,tab)}catch(_){}}
+    render();window.scrollTo(0,0);
+  };
+  draw();document.body.appendChild(d);
+  d.querySelector('#sfo').onchange=e=>{v.folder=e.target.value};
+  d.querySelector('#sff').onchange=e=>{v.from=e.target.value;draw()};
+  d.querySelector('#sft').onchange=e=>{v.to=e.target.value;draw()};
+  d.onclick=e=>{
+    if(e.target===d||e.target.closest('.no')){d.remove();return}
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.fs!=null){v.sec=b.dataset.fs;draw()}
+    else if(b.dataset.col!=null){v.color=b.dataset.col;draw()}
+    else if(b.dataset.from!=null){v.from=b.dataset.from;v.to='';draw()}
+    else if(b.classList.contains('yes'))apply({...v});
+    else if('clr'in b.dataset)apply({...SF0});
+  };
+  d.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();d.remove()}};
+  d.querySelector('.no').focus({preventScroll:true});
+};
 function renderOthers(){
   const groups=[];
-  for(const sc of enabled()){if(sc.id===tab)continue;const l=ofKind(sc.kind).filter(hit);if(l.length)groups.push([sc,l])}
+  for(const sc of enabled()){if(sc.id===tab)continue;const l=allOfKind(sc.kind).filter(hit);if(l.length)groups.push([sc,l])}
   if(!groups.length)return;
   let h='<h2 class="group">Auch in anderen Bereichen</h2>';
   for(const [sc,l] of groups){
     l.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
-    h+=`<ul class="list xres">${l.slice(0,4).map(i=>{const sn=snippet(i);return`<li><button class="xhit" data-xid="${esc(i.id)}"><span class="xk">${sc.one}</span><strong>${esc(itemTitle(i))}</strong>${sn?`<small>${esc(sn)}</small>`:''}</button></li>`}).join('')}</ul>`
+    h+=`<ul class="list xres">${l.slice(0,4).map(i=>{const sn=snippet(i);return`<li><button class="xhit" data-xid="${esc(i.id)}"><span class="xk">${sc.one}${i.archived?' · Archiv':''}</span><strong>${esc(itemTitle(i))}</strong>${sn?`<small>${esc(sn)}</small>`:''}</button></li>`}).join('')}</ul>`
       +(l.length>4?`<button class="xmore" data-xtab="${sc.id}">Alle ${l.length} in ${sc.title} zeigen</button>`:'');
   }
   $('#main').insertAdjacentHTML('beforeend',h);
@@ -1002,28 +1152,30 @@ $('#sortb').onclick=()=>{
   d.querySelector('.no').focus();
 };
 $('#vt').onclick=()=>{S.view=S.view==='list'?'tiles':'list';saveSettings();applySettings();render()};
+const ARCH=svg('<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/>',2.2);
 const FOLDER=svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',2.2);
 const DOTS='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/></svg>';
 const PLUS=svg('<path d="M12 5v14M5 12h14"/>',2.6);
 const folderVar=f=>f?` style="--c:var(--${COLOR_IDS.includes(f.color)?'col-'+f.color:'muted'})"`:'';
 function folderTag(i){
   if(activeFolder())return '';
-  const f=folderOf(i);
-  return f?`<div class="ftag"${folderVar(f)}>${FOLDER}<span>${esc(f.name)}</span></div>`:'';
+  const f=folderOf(i),a=i.archived&&!inArch()&&!draft?`<div class="ftag">${ARCH}<span>Archiv</span></div>`:'';
+  return a+(f?`<div class="ftag"${folderVar(f)}>${FOLDER}<span>${esc(f.name)}</span></div>`:'');
 }
 function drawFolders(){
   const w=$('#folders'),sec=secById(tab);
   if(folderFilter&&!(isFolder(items[folderFilter])&&items[folderFilter].sec===tab))folderFilter=null;
-  if(!sec||q){w.hidden=true;return}
+  if(!sec||searching()){w.hidden=true;return}
   w.hidden=false;
-  const list=foldersOf(sec.id),pool=ofKind(sec.kind);
-  w.innerHTML=`<button class="fchip" data-folder="" aria-pressed="${!folderFilter}"><span>Alle ${sec.many}</span></button>`
+  const list=foldersOf(sec.id),pool=ofKind(sec.kind),arch=allOfKind(sec.kind).filter(i=>i.archived).length;
+  w.innerHTML=`<button class="fchip" data-folder="" aria-pressed="${!folderFilter&&!inArch()}"><span>Alle ${sec.many}</span></button>`
     +list.map(f=>{
       const on=f.id===folderFilter,n=pool.filter(i=>i.folderId===f.id).length;
       return `<button class="fchip" data-folder="${esc(f.id)}"${folderVar(f)} aria-pressed="${on}" aria-label="Ordner ${esc(f.name)}, ${n} ${n===1?sec.one:sec.many}">${FOLDER}<span>${esc(f.name)}</span><small>${n}</small></button>`
         +(on?`<button class="fchip icon" data-fedit="${esc(f.id)}" aria-label="Ordner ${esc(f.name)} bearbeiten">${DOTS}</button>`:'');
     }).join('')
-    +`<button class="fchip add${list.length?' icon':''}" data-fnew aria-label="Neuer Ordner">${PLUS}${list.length?'':'<span>Ordner</span>'}</button>`;
+    +`<button class="fchip add${list.length?' icon':''}" data-fnew aria-label="Neuer Ordner">${PLUS}${list.length?'':'<span>Ordner</span>'}</button>`
+    +(arch?`<button class="fchip" data-arch aria-pressed="${inArch()}" aria-label="Archiv, ${SEL_PLURAL(arch)}">${ARCH}<span>Archiv</span><small>${arch}</small></button>`:'');
 }
 
 /* Gewählten Ordner in der Zeile sichtbar machen */
@@ -1111,7 +1263,7 @@ function sortFolders(sec){
 }
 async function deleteFolder(id){
   const f=items[id],sec=f&&secById(f.sec);if(!isFolder(f)||!sec)return;
-  const n=ofKind(sec.kind).filter(i=>i.folderId===id).length;
+  const n=allOfKind(sec.kind).filter(i=>i.folderId===id).length;
   const text=n?`${n===1?'1 Eintrag darin bleibt':n+' Einträge darin bleiben'} erhalten. Du findest ${n===1?'ihn':'sie'} unter „Alle ${sec.many}“.`:'Der Ordner ist leer.';
   if(!await ask('Ordner „'+f.name+'“ löschen?',text,'Löschen',true))return;
   const cur=items[id];if(!isFolder(cur))return;
@@ -1152,11 +1304,12 @@ $('#folders').onclick=async e=>{
   if(ed){editFolder(ed.dataset.fedit);return}
   if(e.target.closest('[data-fnew]')){
     const sec=tab,f=await newFolder(sec);
-    if(f){if(tab===sec){sel=null;folderFilter=f.id}render();showChip()}
+    if(f){if(tab===sec){sel=null;archSec=null;folderFilter=f.id}render();showChip()}
     return;
   }
+  if(e.target.closest('[data-arch]')){sel=null;folderFilter=null;colorFilter=null;tagFilter=null;archSec=tab;render();showChip();return}
   const b=e.target.closest('[data-folder]');
-  if(b){sel=null;folderFilter=b.dataset.folder||null;render();showChip()}
+  if(b){sel=null;archSec=null;folderFilter=b.dataset.folder||null;render();showChip()}
 };
 $('#folders').addEventListener('pointerdown',e=>{
   flpFired=false;stopFlp();
@@ -1175,15 +1328,15 @@ $('#folders').addEventListener('contextmenu',e=>{if(e.target.closest('[data-fold
 function drawFilters(){
   const cw=$('#colors');let dots=[],chips=[];
   if(tab==='notes'||tab==='counters'){
-    const pool=inFolder(ofKind(tab==='notes'?'note':'counter'));
+    const pool=inFolder(viewKind(tab==='notes'?'note':'counter'));
     dots=COLOR_IDS.filter(c=>pool.some(i=>i.color===c)).map(c=>({v:c,c:`var(--col-${c})`,l:'Nur '+COLORS.find(x=>x[0]===c)[1]+' zeigen'}));
     if(tab==='notes')chips=noteTags(pool).map(t=>({v:t,l:'#'+t}));
   }else if(tab==='dreams'){
-    const pool=inFolder(ofKind('dream'));
+    const pool=inFolder(viewKind('dream'));
     dots=MOODS.filter(m=>pool.some(d=>d.mood===m[0])).map(m=>({v:m[0],c:moodVar(m),l:'Nur '+m[1]+' zeigen'}));
     chips=symbolCounts(pool).slice(0,15).map(s=>({v:s.name,l:s.name}));
   }else if(tab==='contracts'){
-    const pool=inFolder(ofKind('contract'));
+    const pool=inFolder(viewKind('contract'));
     chips=CATS.filter(c=>pool.some(k=>(k.cat||'other')===c[0])).map(c=>({v:c[0],l:c[1],cat:1}));
   }
   if(colorFilter&&!dots.some(d=>d.v===colorFilter)&&!chips.some(c=>c.cat&&c.v===colorFilter))colorFilter=null;
@@ -1203,7 +1356,7 @@ $('#colors').onclick=e=>{
 function wrap(it,inner){if(S.view!=='list')return `<li>${inner}</li>`;return `<li class="swipe"><div class="under"><button data-del="${esc(it.id)}" tabindex="-1" aria-label="${KIND_ONE[it.kind]} löschen">${TRASH}Löschen</button></div>${inner}</li>`}
 function noHits(){
   if(activeFolder()&&!colorFilter&&!tagFilter)return `<div class="empty"><strong>Dieser Ordner ist leer</strong><p>Halte einen Eintrag gedrückt und tippe unten auf „Ordner“, um ihn hierher zu verschieben. Neue Einträge landen gleich in diesem Ordner.</p></div>`;
-  return `<div class="empty"><strong>Keine Treffer</strong><p>Probier einen anderen Suchbegriff oder tippe auf „Alle“.</p></div>`;
+  return `<div class="empty"><strong>Keine Treffer</strong><p>${sfOn()?'Probier einen anderen Suchbegriff oder entferne oben einen Filter.':'Probier einen anderen Suchbegriff oder tippe auf „Alle“.'}</p></div>`;
 }
 function emptyMsg(sec,any,text){
   $('#main').innerHTML=any||activeFolder()
@@ -1217,21 +1370,22 @@ function noteCard(n){
   const prev=(n.title||'').trim()?body:body.split('\n').slice(1).join('\n').trim();
   const d=new Date(n.updatedAt||Date.now());
   const pts=(n.checklist||[]).filter(x=>x.text.trim());
-  const cl=[...pts.filter(x=>!x.done),...pts.filter(x=>x.done)];
+  const ts=terms(),found=x=>ts.some(t=>x.text.toLowerCase().includes(t));
+  const cl=[...pts.filter(x=>!x.done),...pts.filter(x=>x.done)].sort((a,b)=>found(b)-found(a));
   const done=cl.filter(x=>x.done).length;
   const wc=wordCount(body);
   return `<div class="item" data-id="${esc(n.id)}"${colorAttr(n.color)} role="button" tabindex="0"><div class="row"><h3>${n.pinned?PIN:''}${esc(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short'})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
-    ${prev?`<p class="preview">${esc(prev)}</p>`:''}
+    ${prev?`<p class="preview">${esc(searchPrev(prev))}</p>`:''}
     ${cl.length?`<div class="cl"><div class="prog">${done} von ${cl.length} erledigt</div>${cl.slice(0,5).map(x=>`<button class="cli" role="checkbox" aria-checked="${!!x.done}" data-note="${esc(n.id)}" data-check="${esc(x.id)}"><span class="ck">${TICK}</span><span class="t">${esc(x.text)}</span></button>`).join('')}${cl.length>5?`<div class="more">+ ${cl.length-5} weitere</div>`:''}</div>`:''}
     ${(n.tags||[]).length?`<div class="tags">${n.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:''}${folderTag(n)}</div>`;
 }
 function renderNotes(){
-  let l=inFolder(ofKind('note')).filter(hit);
+  let l=inFolder(viewKind('note')).filter(hit);
   if(tagFilter)l=l.filter(n=>(n.tags||[]).some(t=>same(t,tagFilter)));
   if(colorFilter)l=l.filter(n=>n.color===colorFilter);
   if(noteSort()==='manual')ensurePos();
   l.sort(noteCmp());
-  if(!l.length)return emptyMsg(secById('notes'),ofKind('note').length,'Tippe unten rechts auf „Neue Notiz“, um loszuschreiben.');
+  if(!l.length)return emptyMsg(secById('notes'),viewKind('note').length,'Tippe unten rechts auf „Neue Notiz“, um loszuschreiben.');
   $('#main').innerHTML='<ul class="list'+(noteSort()==='manual'?' man':'')+'">'+l.map(n=>wrap(n,noteCard(n))).join('')+'</ul>';
 }
 
@@ -1248,8 +1402,8 @@ function counterCard(c){
     <div class="num"><b>${r.num}</b><span>${esc(r.unit)}</span></div></div>`;
 }
 function renderCounters(){
-  const all=inFolder(ofKind('counter')).filter(hit).filter(c=>!colorFilter||c.color===colorFilter);
-  if(!all.length)return emptyMsg(secById('counters'),ofKind('counter').length,'Ein Zähler zeigt dir, wie viele Tage seit oder bis zu einem Datum vergehen. Tippe unten rechts auf „Neuer Zähler“.');
+  const all=inFolder(viewKind('counter')).filter(hit).filter(c=>!colorFilter||c.color===colorFilter);
+  if(!all.length)return emptyMsg(secById('counters'),viewKind('counter').length,'Ein Zähler zeigt dir, wie viele Tage seit oder bis zu einem Datum vergehen. Tippe unten rechts auf „Neuer Zähler“.');
   const pinned=all.filter(c=>c.pinned).sort((a,b)=>calc(a).k-calc(b).k);
   const rest=all.filter(c=>!c.pinned);
   const up=rest.filter(c=>c.mode!=='since').sort((a,b)=>calc(a).k-calc(b).k);
@@ -1268,18 +1422,18 @@ function dreamCard(d){
   const meta=[m&&m[0]!=='neutral'?`<span class="pill m" style="--c:${moodVar(m)}">${m[1]}</span>`:'',d.lucid?'<span class="pill">Klartraum</span>':'',d.recurring?'<span class="pill">Wiederkehrend</span>':''].join('');
   return `<div class="item dream" data-id="${esc(d.id)}"${m&&m[2]?colorAttr(m[2]):''} role="button" tabindex="0">
     <div class="dday"><b>${p.d}</b><span>${WD[new Date(U(p)).getUTCDay()]}</span></div>
-    <div class="dinfo"><h3>${esc(head)}</h3>${prev?`<p class="preview">${esc(prev)}</p>`:''}
+    <div class="dinfo"><h3>${esc(head)}</h3>${prev?`<p class="preview">${esc(searchPrev(prev))}</p>`:''}
     ${meta?`<div class="dmeta">${meta}</div>`:''}
     ${(d.symbols||[]).length?`<div class="tags">${d.symbols.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</div>`:''}${folderTag(d)}</div></div>`;
 }
 function renderDreams(){
-  const allD=ofKind('dream');
+  const allD=viewKind('dream');
   let l=inFolder(allD).filter(hit);
   if(colorFilter)l=l.filter(d=>d.mood===colorFilter);
   if(tagFilter)l=l.filter(d=>(d.symbols||[]).some(s=>same(s,tagFilter)));
   l.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||((b.updatedAt||0)-(a.updatedAt||0)));
   let h='';
-  if(allD.length>=3&&!q&&!colorFilter&&!tagFilter&&!activeFolder()){
+  if(allD.length>=3&&!searching()&&!inArch()&&!colorFilter&&!tagFilter&&!activeFolder()){
     const ym=today().slice(0,7),month=allD.filter(d=>(d.date||'').startsWith(ym)).length,lucid=allD.filter(d=>d.lucid).length;
     const top=symbolCounts().filter(s=>s.n>1).slice(0,8);
     h+=`<div class="stats"><div class="nums"><div><b>${month}</b><span>diesen Monat</span></div><div><b>${allD.length}</b><span>insgesamt</span></div><div><b>${lucid}</b><span>Klarträume</span></div></div>
@@ -1308,14 +1462,14 @@ function contractCard(c,info){
     ${+c.cost?`<div class="num money"><b>${money(c.cost)}</b><span>${iv[1]}</span></div>`:''}</div>`;
 }
 function renderContracts(){
-  const allC=ofKind('contract');
+  const allC=viewKind('contract');
   let l=inFolder(allC).filter(hit);
   if(colorFilter)l=l.filter(c=>(c.cat||'other')===colorFilter);
   if(!allC.length&&!activeFolder()){$('#main').innerHTML=`<div class="empty"><strong>Noch keine Verträge</strong><p>Trag Handy, Strom, Versicherungen und Abos ein. Die App rechnet dir aus, was du im Monat zahlst und bis wann du kündigen musst.</p></div>`;return}
   const act=allC.map(c=>[c,contractInfo(c)]).filter(x=>x[1].active);
   const perM=act.reduce((s,[c])=>s+monthly(c),0);
   let h='';
-  if(!q&&!colorFilter&&!activeFolder()){
+  if(!searching()&&!inArch()&&!colorFilter&&!activeFolder()){
     const byCat=CATS.map(k=>({k,v:act.filter(([c])=>(c.cat||'other')===k[0]).reduce((s,[c])=>s+monthly(c),0)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
     const max=byCat.length?byCat[0].v:1;
     h+=`<div class="sumcard"><div class="sumrow"><div><span>Pro Monat</span><b>${money(perM)}</b></div><div><span>Pro Jahr</span><b>${money(perM*12)}</b></div></div>
@@ -1334,7 +1488,7 @@ function renderContracts(){
 function seg(key,opts,cur){return `<div class="seg2" role="group">${opts.map(([v,l])=>`<button data-set="${key}" data-val="${v}" aria-pressed="${String(cur)===String(v)}">${l}</button>`).join('')}</div>`}
 function renderSettings(){
   const lb=lastBackup(),tr=trashed(),td=+S.trashDays||30;
-  const counts=SECTIONS.map(s=>`<div class="stat"><span>${s.title}</span><span>${ofKind(s.kind).length}</span></div>`).join('');
+  const counts=SECTIONS.map(s=>`<div class="stat"><span>${s.title}</span><span>${allOfKind(s.kind).length}</span></div>`).join('');
   $('#main').innerHTML=`
   <div class="panel"><h2>Darstellung</h2>
     <div class="setrow"><b>Ansicht</b><small>Kacheln sehen aus wie Post-its. Die Liste zeigt mehr Text pro Eintrag.</small>${seg('view',[['tiles','Kacheln'],['list','Liste']],S.view==='list'?'list':'tiles')}</div>
@@ -1658,7 +1812,7 @@ $('#file').onchange=async e=>{
     const o=items[i.id];let took=false;
     if(!o||(i.updatedAt||0)>(o.updatedAt||0)){items[i.id]=i;took=true}
     /* Ordner, Anpinnen und Reihenfolge haben eigene Zeitpunkte: Es gilt jeweils die letzte Änderung, egal welcher Inhalt neuer ist. */
-    if(o)for(const[key,at]of[['folderId','folderAt'],['pinned','pinAt'],['pos','posAt']]){
+    if(o)for(const[key,at]of[['folderId','folderAt'],['pinned','pinAt'],['pos','posAt'],['archived','archAt']]){
       const a=+i[at]||0,b=+o[at]||0,dst=items[i.id];
       if(a===b)continue;
       const src=a>b?i:o;if(dst===src)continue;
@@ -1702,7 +1856,7 @@ function openEditor(item,fresh){
   orig=JSON.stringify(draft);
   const one=KIND_ONE[draft.kind];
   $('#etitle').textContent=fresh?({note:'Neue Notiz',counter:'Neuer Zähler',dream:'Neuer Traum',contract:'Neuer Vertrag'})[draft.kind]:one+' bearbeiten';
-  setStat('');
+  setStat(draft.archived?'Im Archiv':'');
   ({note:noteForm,counter:counterForm,dream:dreamForm,contract:contractForm})[draft.kind]();
   orig=JSON.stringify(draft);
   origItem=fresh?null:JSON.parse(JSON.stringify(item));
@@ -1743,14 +1897,15 @@ function finishEdit(){
    und beim Gedrückthalten erst nach dem Loslassen. */
 let depth=null,goT=0,syncT=0,held=false;
 const stateDepth=()=>{const st=history.state;return st&&+st.kladde||0};
-const layerCount=()=>document.querySelectorAll('.dlg').length+(draft?1:0)+(sel?1:0)+(q?1:0)+(folderFilter?1:0);
+const layerCount=()=>document.querySelectorAll('.dlg').length+(draft?1:0)+(sel?1:0)+(q?1:0)+(sfOn()?1:0)+(folderFilter||archSec?1:0);
 function closeTop(){
   const ds=document.querySelectorAll('.dlg'),d=ds[ds.length-1];
   if(d){const b=d.querySelector('.no');if(b)b.click();else d.remove()}
   else if(draft)finishEdit();
   else if(sel){endDrag(false);exitSel()}
   else if(q){q='';$('#q').value='';$('#q').blur();render()}
-  else if(folderFilter){folderFilter=null;render()}
+  else if(sfOn()){sf={...SF0};render()}
+  else if(folderFilter||archSec){folderFilter=null;archSec=null;render()}
 }
 function syncBack(){clearTimeout(syncT);syncT=setTimeout(runSync,0)}
 function runSync(){
@@ -1785,8 +1940,8 @@ document.addEventListener('visibilitychange',()=>{held=false;syncBack()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAuto()});
 window.addEventListener('pagehide',flushAuto);
 function removeFromEditor(){const id=draft.id;shutEditor();if(items[id])softDelete(id);else render()}
-const delBtn=()=>isNew?'':`<div class="del-wrap"><button class="btn danger" id="del">${KIND_ONE[draft.kind]} löschen</button></div>`;
-function bindDel(){if(!isNew)$('#del').onclick=removeFromEditor}
+const delBtn=()=>isNew?'':`<div class="del-wrap"><button class="btn secondary" id="earch">${ARCH}${draft.archived?'Aus dem Archiv holen':'Ins Archiv'}</button><button class="btn danger" id="del">${KIND_ONE[draft.kind]} löschen</button></div>`;
+function bindDel(){if(!isNew){$('#del').onclick=removeFromEditor;$('#earch').onclick=archiveFromEditor}}
 const pinSwitch=()=>`<button class="switch" role="switch" id="pinsw" aria-checked="${!!draft.pinned}"><span>Oben anpinnen</span><i></i></button>`;
 function bindPin(after){$('#pinsw').onclick=()=>{setPin(draft,!draft.pinned);$('#pinsw').setAttribute('aria-checked',draft.pinned);after&&after()}}
 const colorPicker=()=>`<span class="lbl">Farbe</span><div class="picker" role="radiogroup" id="picker"><button class="pick none" role="radio" data-col="" aria-checked="${!draft.color}" aria-label="Keine Farbe">${TICK}</button>${COLORS.map(([c,n])=>`<button class="pick" role="radio" data-col="${c}" style="--c:var(--col-${c})" aria-checked="${draft.color===c}" aria-label="${n}">${TICK}</button>`).join('')}</div>`;
@@ -2198,7 +2353,7 @@ function dreamForm(){
   });
   $('#lucid').onclick=()=>{draft.lucid=!draft.lucid;$('#lucid').setAttribute('aria-checked',draft.lucid)};
   $('#recur').onclick=()=>{draft.recurring=!draft.recurring;$('#recur').setAttribute('aria-checked',draft.recurring)};
-  bindTags('symbols',()=>symbolCounts().map(s=>s.name),'');bindFolder();bindDel();
+  bindTags('symbols',()=>symbolCounts(allOfKind('dream')).map(s=>s.name),'');bindFolder();bindDel();
   wc();requestAnimationFrame(grow);
 }
 
@@ -2321,13 +2476,14 @@ function drawSelBar(){
   document.body.classList.add('selmode');
   if(!selBar){
     selBar=document.createElement('div');selBar.id='selbar';
-    selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}</button><span class="cnt" aria-live="polite"></span><button data-sa="all">${SEL_ALL}Alle</button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="pin">${SEL_PIN}<span></span></button><button data-sa="fol">${FOLDER}Ordner</button><button data-sa="del" class="del">${TRASH}Löschen</button></div>`;
+    selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}<span class="cnt" aria-live="polite"></span></button><button data-sa="all">${SEL_ALL}Alle</button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="pin">${SEL_PIN}<span></span></button><button data-sa="fol">${FOLDER}Ordner</button><button data-sa="arch">${ARCH}<span></span></button><button data-sa="del" class="del">${TRASH}Löschen</button></div>`;
     selBar.onclick=e=>{const b=e.target.closest('[data-sa]');if(!b)return;const a=b.dataset.sa;
       if(a==='x')exitSel();
       else if(a==='all'){const v=visIds();if(sel.size===v.length)exitSel();else{sel=new Set(v);markSel()}}
       else if(a==='col')colorSel();
       else if(a==='pin')pinSel();
       else if(a==='fol')folderSel();
+      else if(a==='arch')archive([...sel],!allArchived());
       else if(a==='del')delSel()};
     document.body.appendChild(selBar);
   }
@@ -2337,8 +2493,26 @@ function drawSelBar(){
   pb.hidden=!canColor();
   pb.querySelector('span').textContent=allPinned()?'Lösen':'Pinnen';
   pb.setAttribute('aria-label',allPinned()?'Nicht mehr anpinnen':'Oben anpinnen');
+  const ab=selBar.querySelector('[data-sa="arch"]');
+  ab.querySelector('span').textContent=allArchived()?'Holen':'Archiv';
+  ab.setAttribute('aria-label',allArchived()?'Aus dem Archiv zurückholen':'Ins Archiv verschieben');
 }
 const allPinned=()=>!!sel&&[...sel].every(id=>items[id]&&items[id].pinned);
+function setArch(i,on){if(on)i.archived=true;else delete i.archived;i.archAt=Date.now()}
+function archive(ids,on){
+  const list=ids.filter(id=>items[id]&&!items[id].deletedAt&&!!items[id].archived!==on);
+  sel=null;
+  list.forEach(id=>setArch(items[id],on));
+  save();render();
+  if(list.length)toast(SEL_PLURAL(list.length)+(on?' archiviert':' zurückgeholt'),'Rückgängig',()=>{list.forEach(id=>{if(items[id])setArch(items[id],!on)});save();render()});
+}
+const allArchived=()=>!!sel&&[...sel].every(id=>items[id]&&items[id].archived);
+function archiveFromEditor(){
+  flushAuto();
+  const id=draft.id,on=!draft.archived;
+  shutEditor();
+  if(items[id])archive([id],on);else render();
+}
 function pinSel(){
   const on=!allPinned(),ids=[...sel].filter(id=>items[id]&&!!items[id].pinned!==on);
   sel=null;
@@ -2428,7 +2602,7 @@ document.addEventListener('keydown',e=>{
    Wer vor Ablauf der Haltezeit wischt, scrollt wie immer. Wer ohne Bewegung loslässt, bleibt in der Auswahl. */
 let dg=null;
 function armDrag(id,p,fresh){
-  if(!secById(tab)||$('#folders').hidden||!sel||document.querySelector('.dlg'))return;
+  if(!secById(tab)||$('#folders').hidden||inArch()||!sel||document.querySelector('.dlg'))return;
   if(!fresh){try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}}
   dg={id,pid:p.pid,x0:p.cx,y0:p.cy,x:p.cx,y:p.cy,on:false,over:null,place:null,msg:''};
 }
@@ -2471,7 +2645,7 @@ function dragEdges(){
   if(l>0)w.scrollLeft-=Math.ceil(Math.min(l,EDGE)/5);
   else if(g>0)w.scrollLeft+=Math.ceil(Math.min(g,EDGE)/5);
 }
-const canReorder=()=>tab==='notes'&&!q&&noteSort()==='manual';
+const canReorder=()=>tab==='notes'&&!searching()&&!inArch()&&noteSort()==='manual';
 /* Stelle zwischen den Karten suchen. Angepinnte und andere Notizen bleiben getrennte Gruppen. */
 function findPlace(){
   for(const dy of [0,-14,14]){

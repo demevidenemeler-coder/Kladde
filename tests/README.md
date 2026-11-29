@@ -23,12 +23,13 @@ npm test
 - `back.spec.mjs` – Zurück-Taste: schließt nur den obersten Schritt (Fenster, Notiz, Auswahl, Suche, Ordner), keine überflüssigen Schritte
 - `sort.spec.mjs` – Mehrere anpinnen, Ordner sortieren, Notizen sortieren (Titel, eigene Reihenfolge mit Maus und Finger), Zusammenführen
 - `lists.spec.mjs` – Checklisten (erledigte unten, verschieben, Rückgängig), Notizen kopieren, Vorlagen (auch Sicherung und Schadcode), Ziele bei Zählern
+- `archive.spec.mjs` – Archiv (archivieren, zurückholen, zählt nirgends mit, Sicherung), Suche (Treffer markieren, mehrere Wörter, Sonderzeichen, Schadcode), „Suche eingrenzen“
 - `offline.spec.mjs` – App ohne Internet, geänderte Dateien kommen auch ohne neue Versionsnummer an
 - `files.spec.mjs` – Versionsnummern in `index.html` und `sw.js` gleich, Offline-Liste vollständig, Manifest, Netzsperre-Regeln
 
 ## Versionsnummer
 
-Steht an zwei Stellen und muss gleich sein: `const VERSION='20'` in `index.html` und `const VERSION = 'kladde-v20'` in `sw.js`. Ein Test schlägt fehl, wenn sie auseinanderlaufen.
+Steht an zwei Stellen und muss gleich sein: `const VERSION='21'` in `index.html` und `const VERSION = 'kladde-v21'` in `sw.js`. Ein Test schlägt fehl, wenn sie auseinanderlaufen.
 
 Vergessenes Hochzählen ist nicht mehr schlimm: Die Seite kommt immer frisch aus dem Netz, Icons, Schriften und Manifest werden im Hintergrund aktualisiert. Hochzählen räumt nur alte Offline-Speicher auf.
 
