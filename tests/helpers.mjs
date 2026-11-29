@@ -9,22 +9,21 @@ export const test = base.extend({
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.clock.setFixedTime(TODAY);
-    // Beim Schließen räumt die App ihren Zurück-Schritt kurz danach weg. Ein Neuladen genau in diesem Moment bricht
-    // der Browser ab (ERR_ABORTED). Deshalb vor jedem Neuladen warten, bis das erledigt ist.
+    // Beim Schließen räumt die App ihren Zurück-Schritt kurz danach weg. Ein Neuladen oder Öffnen der Seite genau
+    // in diesem Moment bricht der Browser ab (ERR_ABORTED). Deshalb vorher warten, bis das erledigt ist.
     await page.addInitScript(() => {
       const go = history.go.bind(history);
       window.__goPending = false;
       history.go = n => { window.__goPending = true; go(n); };
       window.addEventListener('popstate', () => { window.__goPending = false; });
     });
-    const reload = page.reload.bind(page);
-    page.reload = async options => {
-      await page.evaluate(() => new Promise(done => {
-        const check = () => (window.__goPending ? setTimeout(check, 10) : done());
-        setTimeout(check, 30);
-      }));
-      return reload(options);
-    };
+    const backDone = () => page.evaluate(() => new Promise(done => {
+      const check = () => (window.__goPending ? setTimeout(check, 10) : done());
+      setTimeout(check, 30);
+    }));
+    const reload = page.reload.bind(page), goto = page.goto.bind(page);
+    page.reload = async options => { await backDone(); return reload(options); };
+    page.goto = async (url, options) => { await backDone(); return goto(url, options); };
     await use(page);
     expect(errors, 'JavaScript-Fehler in der App').toEqual([]);
   },
