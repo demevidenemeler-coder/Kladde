@@ -59,7 +59,7 @@ test('Sicherung speichern und auf leerem Gerät wieder laden', async ({ page, br
 
 test('Verschlüsselte Sicherung: nur mit richtigem Passwort lesbar', async ({ page }) => {
   await seed(page, NOTES);
-  const file = await exportBackup(page, 'geheim-1234');
+  const file = await exportBackup(page, 'blaue Lampe tanzt');
   expect(file.name).toContain('-verschluesselt');
   expect(file.text).not.toContain('Tagebuch');
   expect(file.text).not.toContain('Heute war schön');
@@ -76,7 +76,7 @@ test('Verschlüsselte Sicherung: nur mit richtigem Passwort lesbar', async ({ pa
   await page.locator('#pw1').fill('falsch-falsch');
   await page.locator('.dlg .yes').click();
   await expect(page.locator('#pwe')).toHaveText('Falsches Passwort oder beschädigte Datei.');
-  await page.locator('#pw1').fill('geheim-1234');
+  await page.locator('#pw1').fill('blaue Lampe tanzt');
   await page.locator('.dlg .yes').click();
   await expect(page.locator('.dlg h3')).toHaveText('Sicherung laden?');
   await page.locator('.dlg .yes').click();

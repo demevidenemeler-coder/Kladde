@@ -284,7 +284,7 @@ test.describe('Zusammenspiel', () => {
 });
 
 test.describe('Sicherung', () => {
-  for (const pw of ['', 'geheim-1234']) {
+  for (const pw of ['', 'blaue Lampe tanzt']) {
     test(`Ordner überstehen Sichern und Laden${pw ? ' mit Passwort' : ''}`, async ({ page, browser }) => {
       await seed(page, [folder('f1', 'Arbeit', { color: 'teal' }), note('n1', 'Eins', { folderId: 'f1' }), note('n2', 'Zwei')]);
       await tab(page, 'Einstellungen').click();

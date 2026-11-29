@@ -155,6 +155,13 @@ textarea.field.body{min-height:42vh;resize:none;font-family:var(--read);font-siz
 .tag{border-radius:12px}
 .dlg h3,.dlg p,.item .when,.item .extra,.cli .t{overflow-wrap:anywhere}
 .chosen .chip b{font-weight:400;font-size:18px;line-height:1}
+.pwm{margin:8px 0 10px;font-size:14px}
+.pwb{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:5px}
+.pwb i{height:5px;border-radius:3px;background:var(--line)}
+.pwm[data-level="1"] i:first-child,.pwm[data-level="0"] i:first-child{background:var(--red)}
+.pwm[data-level="2"] i:not(:last-child),.pwm[data-level="3"] i{background:var(--ink)}
+.pwm span{display:block;font-weight:700;min-height:1.4em}
+.pwm small{display:block;color:var(--muted);font-size:13px}
 .hint{font-size:14px;color:var(--muted);margin-top:8px}
 .modes{display:grid;gap:8px}
 .mode{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px}
@@ -653,7 +660,7 @@ body.dragging .fchip[data-lock]{display:none}
 
 <script>
 (function(){
-const VERSION='33';
+const VERSION='34';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -675,7 +682,7 @@ const secById=id=>SECTIONS.find(s=>s.id===id);
 const secOfKind=k=>SECTIONS.find(s=>s.kind===k);
 
 /* ---------- Einstellungen ---------- */
-const DEFAULTS={theme:'auto',fontSize:'m',previewLines:2,sections:{notes:true,counters:true,dreams:true,contracts:true},startTab:'last',showToday:true,trashDays:30,backupDays:7,backupVia:'share',backupEncrypt:false,view:'tiles',noteSort:'updated',sorts:{}};
+const DEFAULTS={theme:'auto',fontSize:'m',previewLines:2,sections:{notes:true,counters:true,dreams:true,contracts:true},startTab:'last',showToday:true,trashDays:30,backupDays:7,backupVia:'share',backupEncrypt:false,lockIdle:5,view:'tiles',noteSort:'updated',sorts:{}};
 const FS={s:.9,m:1,l:1.15,xl:1.3}, FS_ORDER=['s','m','l','xl'], FS_LABEL={s:'Klein',m:'Normal',l:'Groß',xl:'Riesig'};
 let S=JSON.parse(JSON.stringify(DEFAULTS));
 try{const s=JSON.parse(localStorage.getItem(LSS)||'null');if(s)S={...S,...s,sections:{...DEFAULTS.sections,...(s.sections||{})}}}catch(e){}
@@ -1402,7 +1409,7 @@ function render(){
   drawFolders();
   drawFilters();
   let top='';
-  if(inLock())top='<div class="vbar"><span>Offen. Nach 1 Minute in einer anderen App schließt sich „Gesperrt“ von selbst.</span><button data-vclose>Schließen</button></div>';
+  if(inLock())top=`<div class="vbar"><span>Offen. Schließt sich nach ${idleMin()} Minuten ohne Eingabe oder nach 1 Minute in einer anderen App.</span><button data-vclose>Schließen</button></div>`;
   else if(sec&&!searching()&&!inArch()&&!inTrash()){
     if(isIOS()&&!isApp())top+='<div class="banner"><span>Erst zum Home-Bildschirm hinzufügen, dann loslegen.</span><button data-ios>So geht’s</button></div>';
     const tl=S.showToday?todayList():[];
@@ -2153,9 +2160,10 @@ async function deliverFile(file,title,prefer){
 /* ---------- Verschlüsselung (Web Crypto, alles auf dem Gerät) ---------- */
 const b64=buf=>{let t='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i+=0x8000)t+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(t)};
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-const KDF_ITER=250000,KDF_MAX=2000000;
+/* KDF_OLD gilt für Dateien, in denen die Zahl fehlt. Dieser Wert muss so bleiben, sonst lassen sie sich nicht mehr öffnen. */
+const KDF_ITER=600000,KDF_OLD=250000,KDF_MAX=2000000;
 /* Wie oft beim Passwort gerechnet wird, steht in der Datei. Ein riesiger Wert würde die App einfrieren. */
-const iterOf=o=>{const n=+o.iter||KDF_ITER;return Number.isInteger(n)&&n>0&&n<=KDF_MAX?n:0};
+const iterOf=o=>{const n=+o.iter||KDF_OLD;return Number.isInteger(n)&&n>0&&n<=KDF_MAX?n:0};
 const hasCrypto=()=>!!(window.crypto&&crypto.subtle);
 async function deriveKey(pw,salt,iter){
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw.normalize('NFC')),'PBKDF2',false,['deriveKey']);
@@ -2173,9 +2181,65 @@ async function decryptText(obj,pw){
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(obj.iv)},key,unb64(obj.data));
   return new TextDecoder().decode(pt);
 }
+/* Wie leicht ist ein neues Passwort zu erraten? Alles wird hier auf dem Gerät geprüft. Vorhandene Passwörter gelten immer weiter. */
+const fold=t=>t.normalize('NFC').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue');
+const PW_WORDS=('passwort password passwd kennwort kladde geheimnis geheim notizbuch notizen notiz tagebuch gesperrt sicherung backup handy telefon computer internet '+
+  'hallo willkommen welcome schatz schatzi liebe ichliebedich iloveyou arschloch sonnenschein sunshine prinzessin princess engel baby mausi hase '+
+  'admin administrator login master letmein access secret test tester user gast super hello love monkey dragon shadow killer freedom whatever trustno '+
+  'fußball football baseball schalke bayern dortmund borussia werder hamburg berlin münchen köln deutschland pokemon starwars batman superman minecraft fortnite '+
+  'samsung iphone android google facebook whatsapp microsoft apple ferrari porsche mercedes '+
+  'frühling sommer herbst winter januar februar april juni juli august september oktober november dezember montag dienstag mittwoch donnerstag freitag samstag sonntag '+
+  'michael thomas andreas stefan christian alexander daniel sebastian martin peter frank markus matthias jessica sabrina nicole sandra stefanie melanie julia anna laura lukas leon murat mehmet mustafa fatma ayse')
+  .split(' ').map(fold).sort((a,b)=>b.length-a.length);
+/* Tastaturreihen und Reihenfolgen, vorwärts und rückwärts: jedes Stück ab 5 Zeichen, vom Anfang aus schon ab 4 */
+const PW_ROWS=[...new Set(['qwertzuiop','asdfghjkl','yxcvbnm','qwertyuiop','zxcvbnm','1q2w3e4r5t6z','1qay2wsx3edc','abcdefghijklmnopqrstuvwxyz','12345678901234567890']
+  .flatMap(r=>[r,[...r].reverse().join('')])
+  .flatMap(r=>{const l=[];for(let n=r.length;n>3;n--)for(let i=0;i+n<=r.length;i++)if(n>4||!i)l.push(r.substr(i,n));return l}))].sort((a,b)=>b.length-a.length);
+/* Was bleibt übrig, wenn Reihenfolgen und bekannte Wörter wegfallen? */
+function pwStrip(t){
+  let words=0,hit=false;
+  for(const r of PW_ROWS)if(t.includes(r)){t=t.split(r).join(' ');hit=true}
+  for(const w of PW_WORDS)if(t.includes(w)){words+=t.split(w).length-1;t=t.split(w).join(' ');hit=true}
+  return{t,words,hit};
+}
+/* Rückgabe: ein Fehlertext oder '' */
+function pwWeak(p){
+  if(p.length<8)return 'Mindestens 8 Zeichen.';
+  const t=fold(p).slice(0,200);
+  if(/^[\d\s.,:/-]+$/.test(t))return 'Nur Zahlen sind zu leicht zu erraten. Nimm lieber mehrere Wörter.';
+  if(new Set(t).size<5)return 'Das sind zu viele gleiche Zeichen. Nimm lieber mehrere Wörter.';
+  for(let n=1;n<8&&n*2<=t.length;n++)if(t===t.slice(0,n).repeat(Math.ceil(t.length/n)).slice(0,t.length))return 'Das wiederholt sich nur. Nimm lieber mehrere Wörter.';
+  /* Auch mit ausgetauschten Zeichen wie in „P@ssw0rt1“ */
+  const swap=x=>x.replace(/[^a-z]+$/,'').replace(/[@4]/g,'a').replace(/0/g,'o').replace(/[1!]/g,'i').replace(/3/g,'e').replace(/[5$]/g,'s').replace(/7/g,'t');
+  for(const x of[t,swap(t)]){
+    const r=pwStrip(x);
+    if(r.hit&&r.words<3&&r.t.replace(/[^\p{L}]/gu,'').length<3)return 'Das ist zu leicht zu erraten. Nimm lieber mehrere Wörter, die nicht zusammengehören.';
+  }
+  return '';
+}
+/* 0 zu leicht, 1 schwach, 2 mittel, 3 gut. Das ist nur eine grobe Schätzung und soll eher zu streng sein. */
+function pwLevel(p){
+  if(pwWeak(p))return 0;
+  const t=fold(p).slice(0,200),r=pwStrip([...new Set(t.split(/\s+/))].join(' ')),n=r.t.replace(/\s+/g,' ').trim().length+r.words*2;
+  const kinds=[/[a-z]/,/[A-Z]/,/\d/,/[^A-Za-z0-9\s]/].filter(x=>x.test(p)).length;
+  return n>=20||(n>=14&&kinds>3)?3:n>=13?2:1;
+}
+const PW_LEVEL=['Zu leicht zu erraten','Schwach','Mittel','Gut'];
+/* Stärkeanzeige unter dem Feld für ein neues Passwort */
+function pwMeter(inp){
+  const m=document.createElement('div');m.className='pwm';
+  m.innerHTML='<div class="pwb" aria-hidden="true"><i></i><i></i><i></i></div><span role="status"></span><small>Tipp: Vier oder mehr Wörter, die nicht zusammengehören. Nimm kein bekanntes Zitat.</small>';
+  inp.after(m);
+  const draw=()=>{
+    const l=inp.value?pwLevel(inp.value):-1,t=l<0?'':'Passwort: '+PW_LEVEL[l],e=m.querySelector('span');
+    m.dataset.level=l;if(e.textContent!==t)e.textContent=t;
+  };
+  /* Die Meldung galt für das vorige Passwort */
+  inp.addEventListener('input',()=>{inp.closest('.box').querySelector('.err,#pwe').textContent='';draw()});draw();
+}
 function askPass(title,text,confirm,err){return new Promise(r=>{
   const d=document.createElement('div');d.className='dlg';
-  d.innerHTML=`<div class="box" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(text)}</p>
+  d.innerHTML=`<div class="box tall" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(text)}</p>
     <input class="field" id="pw1" type="password" autocomplete="${confirm?'new-password':'current-password'}" placeholder="Passwort">
     ${confirm?'<input class="field" id="pw2" type="password" autocomplete="new-password" placeholder="Passwort wiederholen" style="margin-top:8px">':''}
     <div class="hint" id="pwe" style="color:var(--red);min-height:20px">${esc(err||'')}</div>
@@ -2185,12 +2249,13 @@ function askPass(title,text,confirm,err){return new Promise(r=>{
   const done=v=>{d.remove();r(v)};
   const ok=()=>{
     const a=p1.value;
-    if(confirm){if(a.length<8){er.textContent='Mindestens 8 Zeichen.';return}if(a!==p2.value){er.textContent='Die beiden Eingaben sind nicht gleich.';return}}
+    if(confirm){const w=pwWeak(a);if(w){er.textContent=w;return}if(a!==p2.value){er.textContent='Die beiden Eingaben sind nicht gleich.';return}}
     else if(!a){er.textContent='Bitte Passwort eingeben.';return}
     done(a);
   };
   d.querySelector('.no').onclick=()=>done(null);d.querySelector('.yes').onclick=ok;
   d.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}else if(e.key==='Escape')done(null)};
+  if(confirm)pwMeter(p1);
   p1.focus();
 })}
 let sessPass=null;
@@ -2295,7 +2360,7 @@ async function vReload(){
     if(g===vGen){secret=out;vBad=bad;return}
   }
 }
-async function vStart(key,vid){vKey=key;vVid=vid;vGen++;await vReload()}
+async function vStart(key,vid){vKey=key;vVid=vid;vGen++;idleAt=Date.now();idleRun();await vReload()}
 function wipeEditor(){$('#efields').innerHTML='';$('#nbar').innerHTML='';orig='';origItem=null;saved=null;savedBody=null}
 /* Bereich schließen: Alles Lesbare verschwindet aus der Ansicht und aus dem Speicher der App */
 function vClose(){
@@ -2305,6 +2370,7 @@ function vClose(){
     const b=d.querySelector('.no');if(b)b.click();
     if(d.isConnected)d.remove();
   }
+  clearTimeout(idleT);
   if(draft&&draftSecret){flushAuto();shutEditor()}
   if(!draft)wipeEditor();
   if(inLock())sel=null;
@@ -2312,6 +2378,25 @@ function vClose(){
   if(toastEl)toastEl.remove();
   render();
 }
+/* Auch in der geöffneten App schließt sich „Gesperrt“, wenn länger nichts passiert.
+   Maßgeblich ist die Uhr und nicht nur der Timer, denn im Ruhezustand bleiben Timer stehen. */
+const IDLE=[2,5,10,30];
+const idleMin=()=>IDLE.includes(S.lockIdle)?S.lockIdle:5;
+let idleAt=0,idleT=0;
+/* Rückgabe: true, wenn die Zeit um ist. Eine deutlich zurückgestellte Uhr darf die Frist nicht verlängern. */
+function idleOver(){
+  if(!vKey)return false;
+  const t=Date.now()-idleAt;
+  if(t<idleMin()*60000&&t>-5000)return false;
+  vClose();toast('„Gesperrt“ hat sich von selbst geschlossen');
+  return true;
+}
+function idleRun(){
+  clearTimeout(idleT);
+  if(vKey&&!idleOver())idleT=setTimeout(idleRun,Math.min(15000,Math.max(1000,idleMin()*60000-(Date.now()-idleAt))));
+}
+/* Erst prüfen, dann merken: Nach dem Aufwachen des Geräts darf die erste Berührung die Frist nicht neu starten */
+['pointerdown','keydown','input','wheel'].forEach(t=>document.addEventListener(t,()=>{if(vKey&&!idleOver())idleAt=Date.now()},{capture:true,passive:true}));
 let awayAt=0,awayT=0;
 document.addEventListener('visibilitychange',()=>{
   clearTimeout(awayT);
@@ -2356,9 +2441,11 @@ function vWin({title,text,fields,yes,extra,check}){return new Promise(r=>{
     else if(e.target.closest('.yes'))ok();
   };
   d.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('[data-vf]')){e.preventDefault();ok()}else if(e.key==='Escape'){e.stopPropagation();done(null)}};
+  /* Nur wo ein neues Passwort wiederholt wird, steht die Stärke dabei */
+  if(d.querySelector('[data-vf="b"]'))pwMeter(d.querySelector('[data-vf="a"]'));
   d.querySelector('[data-vf]').focus();
 })}
-const pwErr=(a,b)=>a.length<8?'Mindestens 8 Zeichen.':a!==b?'Die beiden Passwörter sind nicht gleich.':'';
+const pwErr=(a,b)=>pwWeak(a)||(a!==b?'Die beiden Passwörter sind nicht gleich.':'');
 /* Den Code gibt es nur hier zu sehen. Erst nach der Bestätigung gilt er. */
 function codeWin(code){return new Promise(r=>{
   const d=document.createElement('div');d.className='dlg';
@@ -2471,7 +2558,13 @@ async function vNewCode(){
       const code=newCode(),rc=await wrapKey(raw,codeKey(code),v.vid,'rc');raw.fill(0);
       return await tryKey({...v,rc},'rc',codeKey(code))?{code,rc}:'Das hat nicht geklappt. Versuch es noch einmal.';
     }});
-  if(!g||!await codeWin(g.code)||!await vSave(v,{rc:g.rc}))return;
+  if(!g)return;
+  if(!await codeWin(g.code)){
+    /* Hat sich der Bereich dabei geschlossen, ist der angezeigte Code vielleicht schon aufgeschrieben */
+    if(!vKey)guideWin('Der neue Code gilt nicht','<p>„Gesperrt“ hat sich geschlossen, bevor du den neuen Notfall-Code bestätigt hast. <b>Es gilt weiter der alte Code.</b> Falls du den neuen schon aufgeschrieben hast, streich ihn wieder durch.</p>');
+    return;
+  }
+  if(!await vSave(v,{rc:g.rc}))return;
   toast('Der neue Notfall-Code gilt');
   await vTraces();
 }
@@ -2556,7 +2649,9 @@ function vEnd(){
   const m=$('#main');
   m.insertAdjacentHTML('beforeend',`<div class="panel tkeep"><p>Gesperrtes fehlt in der Suche, bei „Heute und die nächsten Tage“ und in den Vertragskosten. <b>An Termine und Fristen darin erinnert dich die Kladde nicht.</b> In Sicherungen ist es verschlüsselt dabei.</p>
     ${vBad?`<p class="warn">${SEL_PLURAL(vBad)} in „Gesperrt“ ${vBad===1?'ist':'sind'} beschädigt und ${vBad===1?'lässt':'lassen'} sich nicht öffnen. Vielleicht hilft eine ältere Sicherung.</p>`:''}
+    <div class="setrow"><b>Ohne Eingabe schließen nach</b>${seg('lockIdle',IDLE.map(n=>[n,n+' Min.']),idleMin())}</div>
     <button class="btn secondary" id="vpw">Passwort ändern</button><button class="btn secondary" id="vcode">Neuer Notfall-Code</button></div>`);
+  bindSet(m);
   $('#vpw').onclick=vNewPass;$('#vcode').onclick=vNewCode;
 }
 /* Einträge aus einer Sicherung entschlüsseln. Rückgabe: {list, bad, adopt} oder null, wenn Gesperrtes ausgelassen wird.
