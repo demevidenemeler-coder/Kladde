@@ -100,6 +100,22 @@ test.describe('iPhone-Hinweis', () => {
     await expect(page.locator('#g-help')).toContainText('Du hast hier schon Einträge?');
   });
 
+  test('Die Optionen sagen, was auf dem iPhone nicht geht', async ({ page }) => {
+    await page.addInitScript(() => { navigator.canShare = () => true; });
+    await asApp(page);
+    await seed(page, [NOTE]);
+    await tab(page, 'Einstellungen').click();
+    await group(page, 'help');
+    await expect(page.locator('#g-help')).toContainText('Was auf dem iPhone und iPad nicht geht');
+    await expect(page.locator('#g-help')).toContainText('Kurzbefehle');
+    await group(page, 'privacy');
+    await expect(page.locator('#g-privacy')).toContainText('Das geht auf dem iPhone und iPad nicht.');
+    await expect(page.locator('#g-privacy')).not.toContainText('kommt nur auf deinem Handy an');
+    await group(page, 'backup');
+    await expect(page.locator('#g-backup')).toContainText('In Dateien sichern');
+    await expect(page.locator('#g-backup')).not.toContainText('Android');
+  });
+
   test('Fehlt in der App', async ({ page }) => {
     await asApp(page);
     await seed(page, [NOTE]);
@@ -126,6 +142,9 @@ test('Optionen: Die Anleitung erklärt beide Handys, Sichern und Handywechsel', 
   await group(page, 'help');
   for (const t of ['Auf dem iPhone', 'Auf Android', 'Deine Einträge', 'Sichern ist wichtig', 'Neues Handy']) await expect(page.locator('#g-help')).toContainText(t);
   await expect(page.locator('#g-help')).not.toContainText('Du hast hier schon Einträge?');
+  await expect(page.locator('#g-help')).not.toContainText('nicht geht');
+  await group(page, 'privacy');
+  await expect(page.locator('#g-privacy')).toContainText('kommt nur auf deinem Handy an');
 });
 
 for (const width of [320, 360, 412]) {

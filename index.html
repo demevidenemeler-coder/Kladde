@@ -622,7 +622,7 @@ mark{background:#FFE066;color:#161A26;border-radius:3px;padding:0 1px;margin:0 -
 
 <script>
 (function(){
-const VERSION='28';
+const VERSION='29';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -984,7 +984,8 @@ function contractInfo(c){
     return{state:'nodate',label:'Vertragsbeginn fehlt – Frist unbekannt',sub:'Trag den Beginn ein, dann rechnet die App die Frist aus',tone:'',active:true,rank:3};
   }
   const s=P(c.start),M=+c.minTerm||0;
-  const endOf=mo=>addDays(addMonths(s,mo),-1);
+  /* Der Vertrag endet am Tag vor dem gleichen Tag im Zielmonat. Gibt es den dort nicht (z. B. 31. Februar), endet er am letzten Tag des Monats. */
+  const endOf=mo=>{const e=addMonths(s,mo);return e.d<s.d?e:addDays(e,-1)};
   const dl=e=>{const d=noticeShift(e,c,-1),dd=diff(t,d);return dd>=0?{state:'term',deadline:d,end:e,dl:dd,label:dd===0?'Heute letzter Tag zum Kündigen!':'Kündigen bis '+fmt(d),sub:(dd>0?'noch '+dd+' '+T(dd)+' – ':'')+'dann endet er am '+fmt(e),tone:dd<=14?'soon':dd<=60?'near':'',active:true,rank:dd<=60?0:1,k:dd}:null};
   if(c.renewal==='end'){
     if(!M)return{state:'nodate',label:'Laufzeit fehlt',tone:'',active:true,rank:3};
@@ -1160,7 +1161,8 @@ function render(){
     const tl=S.showToday?todayList():[];
     if(tl.length)top+=`<div class="today"><h2>Heute und die nächsten Tage</h2>${tl.map(x=>`<button data-id="${esc(x.id)}"><span>${esc(x.t||'Ohne Namen')}</span><span class="${x.hot?'hot':''}">${esc(x.l)}</span></button>`).join('')}</div>`;
     const lb=lastBackup(),total=live().length,bd=+S.backupDays;
-    if(bd&&total>=3&&(!lb||daysSince(lb)>=bd))top+=`<div class="banner"><span>${lb?'Letzte Sicherung vor '+daysSince(lb)+' Tagen.':'Du hast noch keine Sicherung gemacht.'}</span><button data-backup>Jetzt sichern</button></div>`;
+    /* „Noch nie gesichert“ bleibt stehen, bis die erste Sicherung da ist, auch wenn die Erinnerung auf „Nie“ steht */
+    if(lb?bd&&total>=3&&daysSince(lb)>=bd:total)top+=`<div class="banner"><span>${lb?'Letzte Sicherung vor '+daysSince(lb)+' Tagen.':'<b>Noch nie gesichert</b> auf diesem Gerät.'}</span><button data-backup>Jetzt sichern</button></div>`;
   }
   $('#top').innerHTML=top;
   openSwipe=null;
@@ -1774,7 +1776,7 @@ function renderSettings(){
     <div style="margin-top:10px">${counts}<div class="stat"><span>Letzte Sicherungsdatei</span><span class="${!lb||daysSince(lb)>=(+S.backupDays||14)?'warn':'ok'}">${lb?(daysSince(lb)===0?'heute':'vor '+daysSince(lb)+(daysSince(lb)===1?' Tag':' Tagen')):'noch nie'}</span></div></div>
     <button class="btn primary" id="bsave">${svg('<path d="M12 3v12M7 10l5 5 5-5M5 19h14"/>',2.2)}Jetzt sichern</button>
     <button class="btn secondary" id="bload">${svg('<path d="M12 21V9M7 14l5-5 5 5M5 5h14"/>',2.2)}Sicherung laden</button>
-    ${canShareFiles()?`<div class="setrow"><b>Sicherung speichern über</b><small>„Teilen“: z. B. Google Drive wählen – Android zeigt es danach ganz oben an.</small>${seg('backupVia',[['share','Teilen (Drive)'],['download','Download-Ordner']],S.backupVia)}</div>`:''}
+    ${canShareFiles()?`<div class="setrow"><b>Sicherung speichern über</b><small>${isIOS()?'„Teilen“: z. B. „In Dateien sichern“ und dort iCloud Drive wählen.':'„Teilen“: z. B. Google Drive wählen – Android zeigt es danach ganz oben an.'}</small>${seg('backupVia',[['share',isIOS()?'Teilen':'Teilen (Drive)'],['download','Download-Ordner']],S.backupVia)}</div>`:''}
     ${hasCrypto()?`<button class="switch" role="switch" data-flag="backupEncrypt" aria-checked="${!!S.backupEncrypt}"><span>Sicherungsdatei mit Passwort verschlüsseln<small style="display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px">Vergisst du das Passwort, ist die Sicherung unbrauchbar. Die automatischen Tageskopien in der App bleiben unverschlüsselt, sie verlassen dein Gerät nie.</small></span><i></i></button>`:''}
     <div class="setrow"><b>Beim Öffnen fragen, wenn fällig nach</b><small>Ein Tipp auf „Jetzt sichern“ genügt dann.</small>${seg('backupDays',[[7,'7 Tage'],[14,'14 Tage'],[30,'30 Tage'],[0,'Nie']],+S.backupDays)}</div>
     <h3>Automatische Kopien</h3>
@@ -1787,10 +1789,10 @@ function renderSettings(){
     <div class="setrow"><b>Wo deine Einträge liegen</b><small>Nur im Speicher dieser App auf diesem Gerät: ${esc(countText(countsOf(items)))}, zusammen etwa ${esc(sizeText(new Blob([JSON.stringify(items)]).size))}.</small></div>
     <div class="setrow"><b>Was die App nie tut</b><small>Kein Konto, kein Login, keine Statistik, keine Werbung. Sie lädt keine Schriften oder Programme aus dem Internet nach, und ihre Netzsperre verbietet ihr Verbindungen zu fremden Adressen. Deine Einträge werden nirgends hin gesendet.</small></div>
     <div class="setrow"><b>Was nur durch dich rausgeht</b><small>Eine Sicherungsdatei, wenn du sie teilst oder speicherst, z. B. auf Google Drive. Mit Passwort-Verschlüsselung ist sie dort unlesbar. Außerdem eine Kalender-Datei, wenn du sie an deine Kalender-App gibst.</small></div>
-    <div class="setrow"><b>Teilen an die Kladde</b><small>Text, den du aus anderen Apps an die Kladde teilst, kommt nur auf deinem Handy an. Er wird nicht an GitHub gesendet, solange die App installiert ist und schon einmal geöffnet wurde.</small></div>
+    <div class="setrow"><b>Teilen an die Kladde</b><small>${isIOS()?'Das geht auf dem iPhone und iPad nicht. Mehr dazu steht unten in der Anleitung.':'Text, den du aus anderen Apps an die Kladde teilst, kommt nur auf deinem Handy an. Er wird nicht an GitHub gesendet, solange die App installiert ist und schon einmal geöffnet wurde.'}</small></div>
     <div class="setrow"><b>Was du trotzdem wissen solltest</b><small>Die Programmdateien lädt dein Handy von GitHub. GitHub sieht, dass die Seite aufgerufen wird, aber keine Einträge. Die App hat keine eigene Sperre: Wer dein entsperrtes Handy hat, kann sie öffnen. Die Tastatur deines Handys (z. B. Diktieren) gehört nicht zur App und hat eigene Regeln.</small></div>
     <button class="btn secondary" id="pchk">Netzsperre erneut prüfen</button>`)}
-  ${setGroup('help','Anleitung','Installieren, sichern, neues Handy','<div class="guide">'+G_IOS+(isIOS()&&!isApp()?G_MOVE:'')+G_ANDROID+G_DATA+'</div>')}
+  ${setGroup('help','Anleitung','Installieren, sichern, neues Handy','<div class="guide">'+G_IOS+(isIOS()&&!isApp()?G_MOVE:'')+(isIOS()?G_LIMIT:'')+G_ANDROID+G_DATA+'</div>')}
   <div class="ver">Kladde · Version ${VERSION} · Keine Daten verlassen dein Gerät, außer du sicherst sie selbst</div>`;
   const m=$('#main');
   m.querySelectorAll('[data-grp]').forEach(b=>b.onclick=()=>{
@@ -2057,6 +2059,7 @@ const G_MOVE='<h4>Du hast hier schon Einträge?</h4><p>Sie ziehen auf dem iPhone
 const G_DATA=`<h4>Deine Einträge</h4><p>Sie liegen nur auf deinem Gerät. Es gibt kein Konto. Wer dir die Kladde empfohlen hat, kann sie nicht sehen.</p>
   <h4>Sichern ist wichtig</h4><p>Ist dein Handy weg oder kaputt oder löschst du die App, sind Einträge ohne Sicherung verloren. Tippe deshalb regelmäßig in den Optionen unter „Sicherung“ auf „Jetzt sichern“. Lege die Datei außerhalb des Handys ab, z. B. in iCloud oder Google Drive. Am besten schaltest du vorher die Verschlüsselung mit Passwort ein. Merk dir das Passwort gut: Ohne es ist die Sicherung unbrauchbar.</p>
   <h4>Neues Handy</h4><p>Sichere zuerst auf dem alten Handy. Öffne dann die Kladde auf dem neuen und tippe in den Optionen unter „Sicherung“ auf „Sicherung laden“.</p>`;
+const G_LIMIT='<h4>Was auf dem iPhone und iPad nicht geht</h4><p>Andere Apps können keinen Text direkt an die Kladde teilen. Kopiere ihn dort und füge ihn hier in eine Notiz ein. Auch Kurzbefehle wie „Neue Notiz“, wenn du das App-Symbol gedrückt hältst, gibt es nicht. Beides geht nur auf Android.</p>';
 const guideHow=()=>isIOS()?G_IOS:isAndroid()?G_ANDROID:G_IOS+G_ANDROID;
 function guideWin(title,html,after){
   const d=document.createElement('div');d.className='dlg';
@@ -2087,7 +2090,7 @@ async function checkBackupDue(){
   const lb=lastBackup();if(lb&&daysSince(lb)<bd)return;
   let snooze=null;try{snooze=localStorage.getItem(LSZ)}catch(e){}
   if(snooze===today())return;
-  const where=S.backupVia!=='download'&&canShareFiles()?'Ein Tipp – dann z. B. Google Drive wählen.':'Ein Tipp – die Datei landet im Download-Ordner.';
+  const where=S.backupVia!=='download'&&canShareFiles()?(isIOS()?'Ein Tipp – dann z. B. „In Dateien sichern“ wählen.':'Ein Tipp – dann z. B. Google Drive wählen.'):'Ein Tipp – die Datei landet im Download-Ordner.';
   duePrompted=true;
   const r=await ask('Zeit für eine Sicherung',(lb?'Deine letzte Sicherung ist '+daysSince(lb)+' Tage her. ':'Du hast noch keine Sicherung gemacht. ')+where,'Jetzt sichern',false,'Später');
   if(r)doExport();else{try{localStorage.setItem(LSZ,today())}catch(e){}}

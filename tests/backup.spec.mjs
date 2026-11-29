@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { test, expect, seed, tab, group } from './helpers.mjs';
+import { test, expect, seed, tab, group, newNote } from './helpers.mjs';
 
 const NOTES = [
   { id: 'n1', kind: 'note', title: 'Tagebuch', body: 'Heute war schön', tags: ['privat'], checklist: [] },
@@ -119,6 +119,40 @@ test('Schadcode in einer Sicherungsdatei wird nicht ausgeführt', async ({ page 
   const html = await page.locator('#nb').innerHTML();
   expect(html).not.toMatch(/<img|<script|<a |onerror|onclick|javascript:/i);
   expect(await page.evaluate(() => window.__boom)).toBeUndefined();
+});
+
+const backupBanner = page => page.locator('#top .banner', { has: page.locator('[data-backup]') });
+
+test('„Noch nie gesichert“ steht ab dem ersten Eintrag da, auch bei Erinnerung „Nie“, und geht nach dem Sichern weg', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('#fab')).toBeVisible();
+  await expect(backupBanner(page)).toHaveCount(0);
+  await seed(page, NOTES.slice(0, 1));
+  await tab(page, 'Einstellungen').click();
+  await group(page, 'backup');
+  await page.locator('[data-set="backupDays"][data-val="0"]').click();
+  await page.reload();
+  for (const n of ['Notizen', 'Zähler', 'Träume', 'Verträge']) {
+    await tab(page, n).click();
+    await expect(backupBanner(page)).toContainText('Noch nie gesichert');
+  }
+  const download = page.waitForEvent('download');
+  await backupBanner(page).locator('button').click();
+  await download;
+  await expect(backupBanner(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#fab')).toBeVisible();
+  await expect(backupBanner(page)).toHaveCount(0);
+});
+
+test('Nach der ersten Sicherung gilt die eingestellte Erinnerung', async ({ page }) => {
+  const three = ['a', 'b', 'c'].map(id => ({ ...NOTES[0], id }));
+  await page.addInitScript(() => { try { localStorage.setItem('kladde.lastBackup', String(new Date('2026-09-20T10:00:00+02:00').getTime())); } catch { /* leere Seite */ } });
+  await seed(page, three.slice(0, 2));
+  await expect(page.locator('#main .item')).toHaveCount(2);
+  await expect(backupBanner(page)).toHaveCount(0);
+  await newNote(page, 'Dritte', 'Text');
+  await expect(backupBanner(page)).toContainText('Letzte Sicherung vor 10 Tagen');
 });
 
 test('Kaputte Datei wird abgelehnt, ohne Daten zu verändern', async ({ page }) => {

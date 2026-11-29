@@ -73,6 +73,35 @@ test('Vertrag: Kündigungsfrist wird richtig berechnet', async ({ page }) => {
   await expect(main).toContainText('30,00 €');
 });
 
+// Gibt es den Tag im Zielmonat nicht, endet der Vertrag am letzten Tag des Monats.
+for (const [start, minTerm, end] of [
+  ['2027-01-31', 1, '28. Februar 2027'],
+  ['2027-01-30', 1, '28. Februar 2027'],
+  ['2027-01-29', 1, '28. Februar 2027'],
+  ['2027-01-28', 1, '27. Februar 2027'],
+  ['2028-01-31', 1, '29. Februar 2028'],
+  ['2028-01-29', 1, '28. Februar 2028'],
+  ['2028-02-29', 12, '28. Februar 2029'],
+  ['2028-02-29', 48, '28. Februar 2032'],
+  ['2027-03-31', 1, '30. April 2027'],
+  ['2027-01-31', 24, '30. Januar 2029'],
+  ['2027-01-01', 12, '31. Dezember 2027'],
+]) {
+  test('Vertragsende: Beginn ' + start + ', ' + minTerm + ' Monate', async ({ page }) => {
+    await seed(page, [{ id: 'k1', kind: 'contract', title: 'Vertrag', cost: '', start, minTerm, renewal: 'end', noticeN: 0, noticeU: 'days' }]);
+    await tab(page, 'Verträge').click();
+    await expect(page.locator('#main .item')).toContainText('Endet automatisch am ' + end);
+  });
+}
+
+test('Vertrag ab dem 31. mit monatlicher Verlängerung: Frist und Ende passen zusammen', async ({ page }) => {
+  // Heute ist der 30.9.2026. Ende 30.9. (keine 31 Tage), letzter Kündigungstag bei 1 Monat Frist war der 30.8. Das nächste Ende ist der 30.10.
+  await seed(page, [{ id: 'k1', kind: 'contract', title: 'Vertrag', cost: '', start: '2026-08-31', minTerm: 1, renewal: 'extend', extendM: 1, noticeN: 1, noticeU: 'months' }]);
+  await tab(page, 'Verträge').click();
+  await expect(page.locator('#main .item')).toContainText('Heute letzter Tag zum Kündigen!');
+  await expect(page.locator('#main .item')).toContainText('dann endet er am 30. Oktober 2026');
+});
+
 test('Geteilter Text wird zur Notiz', async ({ page }) => {
   await page.goto('./?title=Rezept&text=' + encodeURIComponent('Zwei Eier') + '&url=' + encodeURIComponent('https://example.org/r'));
   await expect(page.locator('#nt')).toHaveValue('Rezept');
