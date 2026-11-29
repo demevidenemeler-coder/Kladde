@@ -197,6 +197,18 @@ textarea.field.body{min-height:42vh;resize:none;font-family:var(--read);font-siz
 .clrow input{flex:1;border:0;outline:none;background:transparent;font-size:17px;padding:9px 0;min-width:0}
 .clrow input.done{text-decoration:line-through;color:var(--muted)}
 .clrow .x{flex:none;width:36px;height:36px;font-size:22px;color:var(--muted);border-radius:8px}
+.clrow .grip{flex:none;width:34px;height:40px;margin:0 -4px 0 -10px;display:grid;place-items:center;color:var(--muted);touch-action:none;cursor:grab;border-radius:8px}
+.clrow .grip svg{width:20px;height:20px}
+.clrow.drag{position:relative;z-index:2;border-color:var(--ink);box-shadow:0 8px 20px rgba(0,0,0,.22)}
+.clsort .clrow:not(.drag){transition:transform .15s}
+.cldh{margin:18px 0 0;font-size:14px;font-weight:700;color:var(--muted)}
+.chosen .chip.opt{background:var(--card);color:var(--text);border-color:var(--line)}
+.chosen .chip.opt[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+#goalw .lbl{margin-top:18px}
+.nacts .btn{font-size:15px;margin-top:22px}
+.goal{margin-top:8px;font-size:13px;font-weight:600;color:var(--muted)}
+.goal .gbar{height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden;margin-bottom:4px}
+.goal .gbar i{display:block;height:100%;border-radius:4px;background:var(--ink)}
 .addrow{margin-top:8px;padding:10px 12px;color:var(--ink);font-weight:700;border-radius:10px}
 .addrow:active{background:var(--ink-weak)}
 .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;font-weight:600;text-align:left}
@@ -496,7 +508,7 @@ body.dragging .fchip.over svg{color:var(--ink)}
 
 <script>
 (function(){
-const VERSION='19';
+const VERSION='20';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -511,7 +523,9 @@ const SECTIONS=[
   {id:'contracts',kind:'contract',title:'Verträge',one:'Vertrag',many:'Verträge',fab:'Neuer Vertrag',icon:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'},
 ];
 const SETTINGS_TAB={id:'settings',title:'Einstellungen',icon:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
-const KIND_ONE={note:'Notiz',counter:'Zähler',dream:'Traum',contract:'Vertrag',folder:'Ordner'};
+const KIND_ONE={note:'Notiz',counter:'Zähler',dream:'Traum',contract:'Vertrag',folder:'Ordner',template:'Vorlage'};
+/* Ordner und Vorlagen sind keine normalen Einträge */
+const isMeta=i=>i.kind==='folder'||i.kind==='template';
 const secById=id=>SECTIONS.find(s=>s.id===id);
 const secOfKind=k=>SECTIONS.find(s=>s.kind===k);
 
@@ -708,6 +722,7 @@ const T=n=>Math.abs(n)===1?'Tag':'Tage';
 const inDays=n=>n===0?'heute':n===1?'morgen':'in '+n+' Tagen';
 
 /* ---------- Zähler ---------- */
+const goalNum=v=>{const x=Math.floor(+v);return x>=1?Math.min(x,36500):0};
 const DAY_MS=[7,30,50,100,200,300,500,1000];
 function milestones(c){
   const p=P(c.date),t=P(today()),d=diff(p,t);
@@ -733,6 +748,11 @@ function calc(c){
     const r={num:d,unit:d===0?'Tage – heute gestartet':T(d)+' seit',when:'Seit '+fmt(p),extra:d>=31?span(p,t):'',tone:'',k:d,ms};
     if(ms.hitToday){r.tone='mile';r.badge='🎉 Heute: '+ms.hitToday}
     else if(ms.next)r.next='Nächster Meilenstein: '+ms.next.label+', '+inDays(ms.next.in);
+    const g=goalNum(c.goal);
+    if(g){
+      r.goal={n:g,left:g-d,pct:Math.min(100,Math.floor(d*100/g))};
+      if(d===g){r.tone='mile';r.badge='🎯 Heute Ziel erreicht: '+g+' '+T(g)}
+    }
     if(c.best&&c.best>d)r.best='Rekord: '+c.best+' '+T(c.best);
     else if(c.restarts)r.best='Neuer Rekord läuft';
     return r;
@@ -806,9 +826,9 @@ function contractInfo(c){
 
 /* ---------- Abfragen ---------- */
 /* Ordner sind keine Einträge: Sie zählen nirgends mit und erscheinen nicht im Papierkorb. */
-const live=()=>Object.values(items).filter(i=>!i.deletedAt&&i.kind!=='folder');
+const live=()=>Object.values(items).filter(i=>!i.deletedAt&&!isMeta(i));
 const ofKind=k=>live().filter(i=>i.kind===k);
-const trashed=()=>Object.values(items).filter(i=>i.deletedAt&&i.kind!=='folder').sort((a,b)=>b.deletedAt-a.deletedAt);
+const trashed=()=>Object.values(items).filter(i=>i.deletedAt&&!isMeta(i)).sort((a,b)=>b.deletedAt-a.deletedAt);
 const hay=i=>[i.title,i.body,i.note,i.text,i.provider,i.number,(i.tags||[]).join(' '),(i.symbols||[]).join(' '),(i.checklist||[]).map(x=>x.text).join(' ')].join(' ').toLowerCase();
 const hit=i=>!q||hay(i).includes(q.toLowerCase());
 const same=(a,b)=>a&&b&&a.toLowerCase()===b.toLowerCase();
@@ -871,6 +891,8 @@ function todayList(){
     const r=calc(c);
     if(c.mode==='until'&&r.k>=-7&&r.k<=3)out.push({id:c.id,t:c.title,l:r.k<0?(-r.k)+' '+T(r.k)+' überfällig':inDays(r.k),hot:r.k<=0,k:r.k});
     else if(c.mode==='yearly'&&r.k<=3)out.push({id:c.id,t:c.title,l:inDays(r.k),hot:r.k===0,k:r.k});
+    else if(r.goal&&r.goal.left===0)out.push({id:c.id,t:c.title,l:'🎯 Ziel erreicht',hot:true,k:0});
+    else if(r.goal&&r.goal.left>0&&r.goal.left<=3)out.push({id:c.id,t:c.title,l:'Ziel '+inDays(r.goal.left),hot:false,k:r.goal.left});
     else if(c.mode==='since'&&r.ms&&r.ms.hitToday)out.push({id:c.id,t:c.title,l:'🎉 '+r.ms.hitToday,hot:true,k:0});
     else if(c.mode==='since'&&r.ms&&r.ms.next&&r.ms.next.in<=3)out.push({id:c.id,t:c.title,l:r.ms.next.label+' '+inDays(r.ms.next.in),hot:false,k:r.ms.next.in});
   }
@@ -1194,7 +1216,8 @@ function noteCard(n){
   const body=(n.body||'').trim();
   const prev=(n.title||'').trim()?body:body.split('\n').slice(1).join('\n').trim();
   const d=new Date(n.updatedAt||Date.now());
-  const cl=(n.checklist||[]).filter(x=>x.text.trim());
+  const pts=(n.checklist||[]).filter(x=>x.text.trim());
+  const cl=[...pts.filter(x=>!x.done),...pts.filter(x=>x.done)];
   const done=cl.filter(x=>x.done).length;
   const wc=wordCount(body);
   return `<div class="item" data-id="${esc(n.id)}"${colorAttr(n.color)} role="button" tabindex="0"><div class="row"><h3>${n.pinned?PIN:''}${esc(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short'})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
@@ -1219,6 +1242,7 @@ function counterCard(c){
     <div class="when">${esc(r.when)}</div>${r.extra?`<div class="extra">${esc(r.extra)}</div>`:''}
     ${r.best?`<div class="extra">${esc(r.best)}</div>`:''}
     ${r.next?`<div class="extra">${esc(r.next)}</div>`:''}
+    ${r.goal?`<div class="goal"><div class="gbar"><i style="width:${r.goal.pct}%"></i></div>${r.goal.left>0?`Ziel: ${r.num} von ${r.goal.n} ${r.goal.n===1?'Tag':'Tagen'}`:`Ziel geschafft: ${r.goal.n} ${T(r.goal.n)}`}</div>`:''}
     ${r.badge?`<span class="badge">${esc(r.badge)}</span>`:''}
     ${c.note?`<p class="preview">${esc(c.note)}</p>`:''}${folderTag(c)}</div>
     <div class="num"><b>${r.num}</b><span>${esc(r.unit)}</span></div></div>`;
@@ -1619,13 +1643,14 @@ $('#file').onchange=async e=>{
   }
   try{list=Array.isArray(j)?j:j.items;if(!Array.isArray(list))throw 0}
   catch(err){toast('Das ist keine gültige Sicherungsdatei');return}
-  list=list.filter(i=>i&&typeof i.id==='string'&&['note','counter','mark','dream','contract','folder'].includes(i.kind)&&(i.kind!=='folder'||(secById(i.sec)&&cleanName(i.name)))).map(i=>{
+  list=list.filter(i=>i&&typeof i.id==='string'&&['note','counter','mark','dream','contract','folder','template'].includes(i.kind)&&(i.kind!=='folder'||(secById(i.sec)&&cleanName(i.name)))&&(i.kind!=='template'||cleanName(i.name))).map(i=>{
+    if(i.kind==='template')return i.deletedAt?tplMark(i):cleanTpl(i);
     const x={...i,kind:i.kind==='mark'?'counter':i.kind};
     if(x.kind==='note'){x.html=x.html!=null?sanitize(x.html):textToHtml(x.body||'')}
     return x;
   });
   if(!list.length){toast('Die Datei enthält keine Einträge');return}
-  const parts=SECTIONS.map(s=>{const n=list.filter(i=>i.kind===s.kind).length;return n?n+' '+(n===1?s.one:s.many):''}).concat((n=>n?n+' Ordner':'')(list.filter(i=>i.kind==='folder'&&!i.deletedAt).length)).filter(Boolean).join(', ')||'nur gelöschte Ordner';
+  const parts=SECTIONS.map(s=>{const n=list.filter(i=>i.kind===s.kind).length;return n?n+' '+(n===1?s.one:s.many):''}).concat((n=>n?n+' Ordner':'')(list.filter(i=>i.kind==='folder'&&!i.deletedAt).length),(n=>n?n+(n===1?' Vorlage':' Vorlagen'):'')(list.filter(i=>i.kind==='template'&&!i.deletedAt).length)).filter(Boolean).join(', ')||'nur gelöschte Ordner oder Vorlagen';
   if(!await ask('Sicherung laden?',`Gefunden: ${parts}. Sie werden mit deinen jetzigen Einträgen zusammengeführt. Bei doppelten Einträgen gewinnt die neuere Fassung.`,'Laden'))return;
   await makeSnap('import');
   let added=0,addedF=0;
@@ -1806,6 +1831,7 @@ function bindTags(key,pool,prefix){
 function noteForm(){
   draft.checklist=draft.checklist||[];
   $('#efields').innerHTML=`
+    <div id="tplw"></div>
     <label class="lbl" for="nt">Titel</label>
     <input class="field title" id="nt" placeholder="Worum geht es?" value="${esc(draft.title)}">
     <div class="rtbar" role="toolbar" aria-label="Formatierung">
@@ -1822,11 +1848,15 @@ function noteForm(){
     <span class="lbl">Checkliste <span style="font-weight:400">(optional)</span></span>
     <div id="clw"></div>
     <button class="addrow" id="cladd">+ Punkt hinzufügen</button>
+    <div id="cld"></div>
     ${colorPicker()}
     ${tagBox('tags','Tags <span style="font-weight:400">(optional, zum Sortieren)</span>','z. B. Arbeit')}
     ${folderField()}
     ${pinSwitch()}
+    <div class="row2 nacts"><button class="btn secondary" id="ncopy">Kopieren</button><button class="btn secondary" id="ntpl">Als Vorlage</button></div>
     ${delBtn()}`;
+  $('#ncopy').onclick=copyNote;$('#ntpl').onclick=saveTpl;
+  drawTpls();
   const nb=$('#nb');
   nb.innerHTML=sanitize(draft.html||'');
   $('#nt').oninput=e=>draft.title=e.target.value;
@@ -1878,20 +1908,189 @@ function updateBar(){
 }
 document.addEventListener('selectionchange',()=>{if(draft&&draft.kind==='note')updateBar()});
 function addItem(at){draft.checklist.splice(at,0,{id:newId('i'),text:'',done:false});drawList(at)}
+/* Erledigte Punkte stehen nur in der Anzeige unten. Im Speicher behalten sie ihren Platz:
+   Wer das Häkchen wieder wegnimmt, findet den Punkt dort, wo er vorher war. */
+const GRIP=svg('<path d="M5 8h14M5 12h14M5 16h14"/>',2.2);
+const clSlots=done=>draft.checklist.map((x,i)=>i).filter(i=>!!draft.checklist[i].done===done);
 function drawList(focusAt){
-  const w=$('#clw');
-  w.innerHTML=draft.checklist.map((x,i)=>`<div class="clrow"><button class="cb" aria-pressed="${!!x.done}" aria-label="abhaken" data-i="${i}">${TICK}</button><input data-i="${i}" class="${x.done?'done':''}" value="${esc(x.text)}" placeholder="Punkt" enterkeyhint="next"><button class="x" data-i="${i}" aria-label="Punkt entfernen">×</button></div>`).join('');
-  w.querySelectorAll('.cb').forEach(b=>b.onclick=()=>{const x=draft.checklist[+b.dataset.i];x.done=!x.done;drawList()});
-  w.querySelectorAll('.x').forEach(b=>b.onclick=()=>{draft.checklist.splice(+b.dataset.i,1);drawList()});
-  w.querySelectorAll('input').forEach(inp=>{
-    const i=+inp.dataset.i;
-    inp.oninput=()=>draft.checklist[i].text=inp.value;
-    inp.onkeydown=e=>{
-      if(e.key==='Enter'){e.preventDefault();addItem(i+1)}
-      else if(e.key==='Backspace'&&!inp.value){e.preventDefault();draft.checklist.splice(i,1);drawList(Math.max(0,i-1))}
-    };
+  const w=$('#clw'),wd=$('#cld'),open=clSlots(false),done=clSlots(true);
+  const row=(i,grip)=>{const x=draft.checklist[i];return`<div class="clrow">${grip?`<button class="grip" data-i="${i}" aria-label="${esc(x.text||'Punkt')} verschieben">${GRIP}</button>`:''}<button class="cb" aria-pressed="${!!x.done}" aria-label="abhaken" data-i="${i}">${TICK}</button><input data-i="${i}" class="${x.done?'done':''}" value="${esc(x.text)}" placeholder="Punkt" enterkeyhint="next"><button class="x" data-i="${i}" aria-label="Punkt entfernen">×</button></div>`};
+  w.innerHTML=open.map(i=>row(i,open.length>1)).join('');
+  wd.innerHTML=done.length?`<div class="cldh">Erledigt (${done.length})</div><div class="clrows">${done.map(i=>row(i,done.length>1)).join('')}</div>
+    <div class="row2"><button class="btn secondary" id="clre">Alle öffnen</button><button class="btn secondary" id="clrm">Alle löschen</button></div>`:'';
+  const order=[...open,...done];
+  [w,wd].forEach(box=>{
+    box.querySelectorAll('.cb').forEach(b=>b.onclick=()=>{const x=draft.checklist[+b.dataset.i];x.done=!x.done;drawList()});
+    box.querySelectorAll('.x').forEach(b=>b.onclick=()=>{draft.checklist.splice(+b.dataset.i,1);drawList()});
+    box.querySelectorAll('input').forEach(inp=>{
+      const i=+inp.dataset.i;
+      inp.oninput=()=>draft.checklist[i].text=inp.value;
+      inp.onkeydown=e=>{
+        if(e.key==='Enter'){e.preventDefault();addItem(i+1)}
+        else if(e.key==='Backspace'&&!inp.value){
+          e.preventDefault();
+          const p=order[Math.max(0,order.indexOf(i)-1)];
+          draft.checklist.splice(i,1);drawList(p>i?p-1:Math.min(p,draft.checklist.length-1));
+        }
+      };
+    });
+    box.querySelectorAll('.grip').forEach(g=>{
+      const isDone=!!draft.checklist[+g.dataset.i].done;
+      g.onpointerdown=e=>dragRow(g,e,isDone);
+      g.onkeydown=e=>{
+        if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
+        e.preventDefault();
+        const sl=clSlots(isDone),from=sl.indexOf(+g.dataset.i),to=from+(e.key==='ArrowUp'?-1:1);
+        if(!moveRow(isDone,from,to))return;
+        drawList();scheduleAuto();
+        const f=$(`#efields .grip[data-i="${sl[to]}"]`);if(f)f.focus();
+      };
+    });
   });
-  if(focusAt!=null){const f=w.querySelector(`input[data-i="${focusAt}"]`);if(f){f.focus();const v=f.value;f.value='';f.value=v}}
+  if(done.length){$('#clre').onclick=reopenDone;$('#clrm').onclick=removeDone}
+  if(focusAt!=null){const f=$(`#efields .clrow input[data-i="${focusAt}"]`);if(f){f.focus();const v=f.value;f.value='';f.value=v}}
+}
+/* Innerhalb der offenen oder der erledigten Punkte verschieben. Die andere Gruppe behält ihre Plätze. */
+function moveRow(done,from,to){
+  const sl=clSlots(done);
+  if(from===to||from<0||to<0||from>=sl.length||to>=sl.length)return false;
+  const l=sl.map(i=>draft.checklist[i]);
+  l.splice(to,0,l.splice(from,1)[0]);
+  sl.forEach((slot,k)=>{draft.checklist[slot]=l[k]});
+  return true;
+}
+function dragRow(g,e,done){
+  if(e.button>0||!e.isPrimary)return;
+  e.preventDefault();
+  const d0=draft,row=g.closest('.clrow'),box=row.parentNode,rows=[...box.querySelectorAll('.clrow')],sc=$('#efields');
+  const from=rows.indexOf(row),step=rows[1].offsetTop-rows[0].offsetTop,y0=e.clientY,s0=sc.scrollTop;
+  let to=from,y=y0,raf=0,ended=false;
+  try{g.setPointerCapture(e.pointerId)}catch(_){}
+  box.classList.add('clsort');row.classList.add('drag');
+  const place=()=>{
+    const dy=Math.max(-from*step,Math.min((rows.length-1-from)*step,y-y0+sc.scrollTop-s0));
+    to=from+Math.round(dy/step);
+    rows.forEach((r,k)=>{r.style.transform=r===row?`translateY(${dy}px)`:k>from&&k<=to?`translateY(${-step}px)`:k<from&&k>=to?`translateY(${step}px)`:''});
+  };
+  /* Am oberen und unteren Rand läuft die Notiz von selbst weiter */
+  const loop=()=>{
+    if(ended)return;
+    if(draft!==d0||!row.isConnected){end(false);return}
+    const r=sc.getBoundingClientRect(),top=Math.max(r.top,$('.rtbar').getBoundingClientRect().bottom);
+    if(y>r.bottom-60&&to<rows.length-1)sc.scrollTop+=7;
+    else if(y<top+50&&to>0)sc.scrollTop-=7;
+    place();raf=requestAnimationFrame(loop);
+  };
+  const end=ok=>{
+    if(ended)return;
+    ended=true;cancelAnimationFrame(raf);
+    if(draft!==d0||!row.isConnected)return;
+    if(ok){place();if(moveRow(done,from,to))scheduleAuto()}
+    drawList();
+  };
+  g.onpointermove=ev=>{if(ev.pointerId===e.pointerId)y=ev.clientY};
+  g.onpointerup=ev=>{if(ev.pointerId===e.pointerId){y=ev.clientY;end(true)}};
+  g.onpointercancel=g.onlostpointercapture=ev=>{if(ev.pointerId===e.pointerId)end(false)};
+  loop();
+}
+/* Checkliste ändern, egal ob die Notiz noch offen ist. So klappt „Rückgängig“ auch nach dem Schließen. */
+function changeList(id,fn){
+  if(draft&&draft.id===id){fn(draft.checklist);drawList();scheduleAuto();return}
+  const it=items[id];if(!it||it.deletedAt)return;
+  it.checklist=it.checklist||[];fn(it.checklist);touch(it);render();
+}
+function reopenDone(){
+  const id=draft.id,ids=draft.checklist.filter(x=>x.done).map(x=>x.id);
+  changeList(id,l=>l.forEach(x=>{x.done=false}));
+  toast(ids.length===1?'1 Punkt wieder offen':ids.length+' Punkte wieder offen','Rückgängig',()=>changeList(id,l=>l.forEach(x=>{if(ids.includes(x.id))x.done=true})));
+}
+function removeDone(){
+  const id=draft.id,out=draft.checklist.map((x,i)=>[i,x]).filter(([,x])=>x.done);
+  changeList(id,l=>{for(let i=l.length-1;i>=0;i--)if(l[i].done)l.splice(i,1)});
+  toast(out.length===1?'1 Punkt gelöscht':out.length+' Punkte gelöscht','Rückgängig',()=>changeList(id,l=>out.forEach(([i,x])=>l.splice(Math.min(i,l.length),0,x))));
+}
+
+/* ---------- Notiz kopieren, Vorlagen ---------- */
+const str=v=>typeof v==='string'?v:'';
+const newPoints=(list,keep)=>(Array.isArray(list)?list:[]).filter(x=>x&&str(x.text).trim()).map(x=>({id:newId('i'),text:x.text,done:keep&&!!x.done}));
+function copyNote(){
+  syncNote();
+  if(isEmpty(draft)){toast('Die Notiz ist noch leer');return}
+  flushAuto();
+  const d=cleanCopy(draft);
+  const c={id:newId('n'),kind:'note',title:noteTitle(d)+' (Kopie)',body:d.body,html:d.html,tags:[...(d.tags||[])],checklist:newPoints(d.checklist,true),...(d.color?{color:d.color}:{}),...(d.folderId?{folderId:d.folderId}:{})};
+  shutEditor();touch(c);render();
+  openEditor(items[c.id],false);
+  toast('Das ist jetzt die Kopie');
+}
+/* Eine Vorlage ist ein eigener Eintrag. Beim Löschen bleibt nur ein leerer Vermerk, damit eine alte Sicherung sie nicht zurückbringt. */
+const cleanTpl=t=>({id:t.id,kind:'template',name:cleanName(t.name),title:str(t.title),html:sanitize(str(t.html)),body:htmlToText(sanitize(str(t.html))),tags:(Array.isArray(t.tags)?t.tags:[]).filter(x=>str(x).trim()),checklist:newPoints(t.checklist,false),...(COLOR_IDS.includes(t.color)?{color:t.color}:{}),updatedAt:+t.updatedAt||0});
+const tplMark=t=>({id:t.id,kind:'template',name:cleanName(t.name),deletedAt:+t.deletedAt||Date.now(),updatedAt:+t.updatedAt||0});
+const tpls=()=>Object.values(items).filter(i=>i.kind==='template'&&!i.deletedAt&&cleanName(i.name)).sort(byName);
+let tplUsed=null;
+function drawTpls(){
+  const w=$('#tplw');if(!w)return;
+  const l=isNew&&tplUsed!==draft?tpls():[];
+  w.innerHTML=l.length?`<span class="lbl">Vorlage verwenden</span><div class="chosen">${l.map(t=>`<button class="chip opt" data-tpl="${esc(t.id)}">${esc(cleanName(t.name))}</button>`).join('')}<button class="chip opt" data-tplm>Verwalten …</button></div>`:'';
+  w.onclick=e=>{
+    const b=e.target.closest('[data-tpl]');
+    if(b)useTpl(b.dataset.tpl);
+    else if(e.target.closest('[data-tplm]'))manageTpls();
+  };
+}
+async function useTpl(id){
+  const d0=draft;syncNote();
+  if(!isEmpty(draft)&&!await ask('Vorlage einsetzen?','Was du in dieser neuen Notiz schon geschrieben hast, wird ersetzt.','Einsetzen'))return;
+  if(draft!==d0||!items[id]||items[id].deletedAt)return;
+  const t=cleanTpl(items[id]);
+  draft.title=t.title;draft.html=t.html;draft.body=t.body;draft.checklist=t.checklist;
+  t.tags.forEach(x=>{if(!(draft.tags||[]).some(y=>same(x,y)))draft.tags=[...(draft.tags||[]),x]});
+  if(t.color)draft.color=t.color;
+  tplUsed=draft;noteForm();$('#efields').scrollTop=0;scheduleAuto();
+}
+function askTplName(def){return new Promise(r=>{
+  const d=document.createElement('div');d.className='dlg';
+  d.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Als Vorlage speichern"><h3>Als Vorlage speichern</h3><p>Du findest sie oben, wenn du eine neue Notiz anlegst. Häkchen werden nicht übernommen.</p>
+    <input class="field" id="tn" maxlength="${FOLDER_NAME_MAX}" placeholder="Name, z. B. Packliste" aria-label="Name der Vorlage" autocomplete="off" enterkeyhint="done" value="${esc(def)}">
+    <div class="hint err" id="tne" role="alert"></div>
+    <div class="acts"><button class="no">Abbrechen</button><button class="yes">Speichern</button></div></div>`;
+  document.body.appendChild(d);
+  const inp=d.querySelector('#tn'),done=v=>{d.remove();r(v)};
+  const ok=()=>{const v=cleanName(inp.value);if(v)done(v);else{d.querySelector('#tne').textContent='Bitte gib einen Namen ein.';inp.focus()}};
+  d.onclick=e=>{if(e.target===d||e.target.closest('.no'))done(null);else if(e.target.closest('.yes'))ok()};
+  d.onkeydown=e=>{if(e.key==='Enter'&&e.target===inp){e.preventDefault();ok()}else if(e.key==='Escape'){e.stopPropagation();done(null)}};
+  inp.focus();
+})}
+async function saveTpl(){
+  syncNote();
+  if(isEmpty(draft)){toast('Die Notiz ist noch leer');return}
+  const src=cleanCopy(draft),name=await askTplName(cleanName(noteTitle(src)));
+  if(!name)return;
+  const old=tpls().find(t=>same(cleanName(t.name),name));
+  if(old&&!await ask('Vorlage ersetzen?','Eine Vorlage mit diesem Namen gibt es schon.','Ersetzen'))return;
+  touch(cleanTpl({...src,id:old?old.id:newId('v'),name}));
+  drawTpls();
+  toast('Vorlage gespeichert');
+}
+function manageTpls(){
+  const d=document.createElement('div');d.className='dlg';
+  d.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Vorlagen"><h3>Vorlagen</h3>
+    <p>Zum Ändern legst du mit der Vorlage eine Notiz an, passt sie an und speicherst sie unter demselben Namen als Vorlage.</p>
+    <div class="folist"></div><div class="acts" style="grid-template-columns:1fr"><button class="no">Fertig</button></div></div>`;
+  const draw=()=>{d.querySelector('.folist').innerHTML=tpls().map(t=>`<div class="forow"><span>${esc(cleanName(t.name))}</span><button data-tdel="${esc(t.id)}" aria-label="${esc(cleanName(t.name))} löschen">${TRASH}</button></div>`).join('')};
+  const close=()=>{d.remove();drawTpls()};
+  draw();document.body.appendChild(d);
+  d.onclick=async e=>{
+    if(e.target===d||e.target.closest('.no')){close();return}
+    const b=e.target.closest('[data-tdel]'),t=b&&items[b.dataset.tdel];if(!t)return;
+    if(!await ask('Vorlage löschen?','„'+cleanName(t.name)+'“ wird gelöscht. Notizen, die du damit angelegt hast, bleiben erhalten.','Löschen',true))return;
+    if(!items[t.id]||items[t.id].deletedAt)return;
+    touch(tplMark({...t,deletedAt:Date.now()}));
+    if(tpls().length)draw();else close();
+    toast('Vorlage gelöscht');
+  };
+  d.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
+  d.querySelector('.no').focus();
 }
 
 /* ---------- Editor: Zähler ---------- */
@@ -1908,6 +2107,9 @@ function counterForm(){
     <input class="field title" id="ct" placeholder="${esc(m[4])}" value="${esc(draft.title)}">
     <label class="lbl" for="cd" id="cdl">${esc(m[3])}</label>
     <input class="field" id="cd" type="date" value="${esc(draft.date)}">
+    <div id="goalw"${draft.mode==='since'?'':' hidden'}><label class="lbl" for="cg">Ziel in Tagen <span style="font-weight:400">(optional)</span></label>
+      <input class="field" id="cg" type="number" min="1" max="36500" inputmode="numeric" placeholder="z. B. 100" value="${goalNum(draft.goal)||''}">
+      <div class="chosen">${[30,100,365].map(x=>`<button class="chip opt" data-goal="${x}" aria-pressed="${goalNum(draft.goal)===x}">${x} Tage</button>`).join('')}</div></div>
     ${colorPicker()}
     <label class="lbl" for="cn">Notiz <span style="font-weight:400">(optional)</span></label>
     <input class="field" id="cn" placeholder="Kurze Ergänzung" value="${esc(draft.note)}">
@@ -1921,8 +2123,11 @@ function counterForm(){
   $('#efields').querySelectorAll('.mode').forEach(b=>b.onclick=()=>{
     draft.mode=b.dataset.m;const x=MODES.find(y=>y[0]===draft.mode);
     $('#efields').querySelectorAll('.mode').forEach(o=>o.setAttribute('aria-checked',o===b));
-    $('#cdl').textContent=x[3];$('#ct').placeholder=x[4];cpv();
+    $('#cdl').textContent=x[3];$('#ct').placeholder=x[4];$('#goalw').hidden=draft.mode!=='since';cpv();
   });
+  const setGoal=v=>{const g=goalNum(v);if(g)draft.goal=g;else delete draft.goal;$('#goalw').querySelectorAll('[data-goal]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.goal===g));cpv()};
+  $('#cg').oninput=e=>setGoal(e.target.value);
+  $('#goalw').querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{$('#cg').value=b.dataset.goal;setGoal(b.dataset.goal)});
   $('#ct').oninput=e=>{draft.title=e.target.value;cpv()};
   $('#cn').oninput=e=>{draft.note=e.target.value;cpv()};
   $('#cd').onchange=e=>{draft.date=e.target.value||today();cpv()};

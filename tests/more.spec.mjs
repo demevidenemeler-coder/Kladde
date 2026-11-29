@@ -73,12 +73,13 @@ test.describe('Checklisten', () => {
 
     await page.reload();
     await page.locator('#main').getByText('Packliste').click();
-    const rows = page.locator('#clw input');
-    await expect(rows).toHaveCount(2);
-    await expect(rows.nth(0)).toHaveValue('Zahnbürste');
-    await expect(rows.nth(1)).toHaveValue('Ladekabel');
-    await expect(page.locator('#clw .cb').nth(0)).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#clw .cb').nth(1)).toHaveAttribute('aria-pressed', 'false');
+    // Offene Punkte stehen oben, erledigte darunter.
+    await expect(page.locator('#clw input')).toHaveCount(1);
+    await expect(page.locator('#clw input')).toHaveValue('Ladekabel');
+    await expect(page.locator('#clw .cb')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#cld input')).toHaveCount(1);
+    await expect(page.locator('#cld input')).toHaveValue('Zahnbürste');
+    await expect(page.locator('#cld .cb')).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('Suche findet Text in Checklisten', async ({ page }) => {
