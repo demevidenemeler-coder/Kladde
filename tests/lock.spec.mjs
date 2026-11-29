@@ -20,6 +20,11 @@ const chip = page => page.locator('#folders [data-lock]');
 const field = (page, k) => page.locator(`.dlg [data-vf="${k}"]`);
 const yes = page => page.locator('.dlg .yes').last();
 
+// Die App legt ihren Zurück-Schritt erst kurz nach dem Öffnen an. Vorher würde „Zurück“ noch nichts schließen.
+async function goBack(page) {
+  await expect.poll(() => page.evaluate(() => (history.state && history.state.kladde) || 0)).toBe(1);
+  await page.goBack();
+}
 async function hold(page, id) {
   await card(page, id).hover({ position: { x: 20, y: 20 } });
   await page.mouse.down();
@@ -159,7 +164,7 @@ test('Falsches Passwort, Abbrechen und zu kurze oder ungleiche Passwörter', asy
   await field(page, 'a').fill('falsches Passwort');
   await yes(page).click();
   await expect(page.locator('.dlg .err')).toHaveText('Das Passwort stimmt nicht.', { timeout: 20000 });
-  await page.goBack();
+  await goBack(page);
   await expect(page.locator('.dlg')).toHaveCount(0);
   await expect(chip(page)).toHaveAttribute('aria-pressed', 'false');
 });
@@ -276,7 +281,7 @@ test('Selbst schließen, und Zurück verlässt nur die Ansicht', async ({ page }
   await ready(page);
   await chip(page).click();
   await expect(card(page, 'n1')).toBeVisible();
-  await page.goBack();
+  await goBack(page);
   await expect(card(page, 'n2')).toBeVisible();
   await expect(chip(page)).toHaveAttribute('aria-label', 'Gesperrt, offen');
   await chip(page).click();
