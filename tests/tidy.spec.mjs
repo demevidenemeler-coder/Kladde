@@ -211,3 +211,80 @@ test('Überfällige Sicherung ist auch bei zugeklappter Gruppe rot', async ({ pa
   await expect(page.locator('[data-grp="backup"] small')).toHaveText('Noch keine Sicherungsdatei');
   await expect(page.locator('[data-grp="backup"] small')).toHaveClass(/warn/);
 });
+
+test.describe('Checkliste läuft beim Schreiben mit', () => {
+  // Nachgestellte Tastatur: Sie verdeckt den unteren Teil der Seite, die Seite selbst bleibt gleich groß (wie auf vielen Handys).
+  const fakeKeyboard = page => page.addInitScript(() => {
+    const vv = new EventTarget();
+    let kb = 0;
+    Object.defineProperties(vv, { height: { get: () => innerHeight - kb }, width: { get: () => innerWidth }, offsetTop: { get: () => 0 }, offsetLeft: { get: () => 0 }, scale: { get: () => 1 } });
+    Object.defineProperty(window, 'visualViewport', { get: () => vv });
+    window.__keyboard = px => { kb = px; vv.dispatchEvent(new Event('resize')); };
+  });
+  const list = n => Array.from({ length: n }, (_, k) => ({ id: 'p' + k, text: 'Punkt ' + k, done: false }));
+  // Das Feld, in dem geschrieben wird, und auf Wunsch der Knopf sind ganz zu sehen.
+  const inView = (page, kb, withAdd) => expect.poll(() => page.evaluate(([kb, withAdd]) => {
+    const r = document.activeElement.closest('.clrow').getBoundingClientRect();
+    const top = document.querySelector('.rtbar').getBoundingClientRect().bottom;
+    const end = Math.min(innerHeight - kb, document.querySelector('#nbar').getBoundingClientRect().top);
+    const low = withAdd ? document.querySelector('#cladd').getBoundingClientRect().bottom : r.bottom;
+    return r.top >= top && low <= end;
+  }, [kb, withAdd])).toBe(true);
+
+  for (const kb of [0, 320]) {
+    test(kb ? 'mit Tastatur über der Seite' : 'ohne Tastatur', async ({ page }) => {
+      await fakeKeyboard(page);
+      await page.setViewportSize({ width: 360, height: 740 });
+      await page.goto('./');
+      await page.locator('#fab').click();
+      await page.locator('#nt').fill('Einkauf');
+      await page.locator('.rtbar [data-cl]').click();
+      await page.evaluate(px => window.__keyboard(px), kb);
+      await inView(page, kb, true);
+      for (let k = 0; k < 14; k++) {
+        await page.keyboard.type('Punkt ' + k);
+        // Abwechselnd mit dem Knopf und mit der Eingabetaste. Der Tipp geht genau auf die sichtbare Stelle, ohne vorher zu scrollen.
+        if (k % 2) await page.keyboard.press('Enter');
+        else {
+          const b = await page.locator('#cladd').boundingBox();
+          await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+        }
+        await expect(page.locator('#clw input')).toHaveCount(k + 2);
+        await expect(page.locator('#clw input').last()).toBeFocused();
+        await inView(page, kb, true);
+      }
+      // Tastatur zu: Der zusätzliche Platz unten ist wieder weg.
+      await page.evaluate(() => window.__keyboard(0));
+      expect(await page.locator('#efields').evaluate(e => e.style.getPropertyValue('--kb'))).toBe('0px');
+    });
+  }
+
+  test('Tastatur geht am letzten Punkt auf, Einfügen in der Mitte, erledigte Punkte darunter', async ({ page }) => {
+    await fakeKeyboard(page);
+    await page.setViewportSize({ width: 360, height: 740 });
+    await seed(page, [{ ...FULL, checklist: [...list(25), { id: 'z', text: 'Fertig', done: true }] }]);
+    await openCard(page, 'n1');
+    await page.locator('#clw input').last().click();
+    await page.evaluate(() => window.__keyboard(320));
+    await inView(page, 320, true);
+
+    await page.locator('#clw input').nth(10).click();
+    for (let k = 0; k < 8; k++) {
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#clw input').nth(11 + k)).toBeFocused();
+      await inView(page, 320, false);
+      await page.keyboard.type('Neu ' + k);
+    }
+    for (let k = 0; k < 8; k++) {
+      for (let c = 0; c < 5; c++) await page.keyboard.press('Backspace');
+      await page.keyboard.press('Backspace');
+      await inView(page, 320, false);
+    }
+    await expect(page.locator('#clw input')).toHaveCount(25);
+
+    // Wer selbst weggescrollt hat, bleibt beim Zuklappen der Tastatur dort.
+    await page.locator('#efields').evaluate(e => { e.scrollTop = 0; });
+    await page.evaluate(() => window.__keyboard(0));
+    expect(await page.locator('#efields').evaluate(e => e.scrollTop)).toBe(0);
+  });
+});

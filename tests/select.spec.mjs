@@ -16,7 +16,12 @@ async function longPress(page, locator) {
 test.beforeEach(async ({ page }) => {
   // Frische Sicherung, damit die Erinnerung beim Öffnen nicht davorliegt.
   await page.addInitScript(t => localStorage.setItem('kladde.lastBackup', String(t)), TODAY.getTime());
-  await seed(page, [note('n1', 'Eins'), note('n2', 'Zwei'), note('n3', 'Drei')]);
+  await seed(page, [
+    note('n1', 'Eins'), note('n2', 'Zwei'), note('n3', 'Drei'),
+    { id: 'c1', kind: 'counter', title: 'Urlaub', date: '2026-12-01', mode: 'until', note: '' },
+    { id: 'd1', kind: 'dream', title: 'Fliegen', date: '2026-09-01', text: '', symbols: [] },
+    { id: 'k1', kind: 'contract', title: 'Handy', cost: '10', interval: 'month', cat: 'phone', start: '2025-02-01', minTerm: 24, renewal: 'monthly', noticeN: 1, noticeU: 'months' },
+  ]);
 });
 
 test('Gedrückt halten startet die Auswahl, ohne die Notiz zu öffnen', async ({ page }) => {
@@ -27,8 +32,10 @@ test('Gedrückt halten startet die Auswahl, ohne die Notiz zu öffnen', async ({
 
   await card(page, 'n2').click();
   await expect(page.locator('#selbar .cnt')).toHaveText('2');
-  await page.locator('#selbar [data-sa="all"]').click();
+  await expect(page.locator('#selall')).toHaveText('Alle auswählen');
+  await page.locator('#selall').click();
   await expect(page.locator('#selbar .cnt')).toHaveText('3');
+  await expect(page.locator('#selall')).toHaveText('Alle abwählen');
   await page.locator('#selbar [data-sa="x"]').click();
   await expect(page.locator('#selbar')).toHaveCount(0);
 });
@@ -72,3 +79,33 @@ test('Bereich wechseln beendet die Auswahl', async ({ page }) => {
   await expect(page.locator('#selbar')).toHaveCount(0);
   await expect(page.locator('body')).not.toHaveClass(/selmode/);
 });
+
+for (const width of [320, 360, 412]) {
+  test(`„Alle auswählen“ steht oben statt in der Leiste, und die Karten springen nicht (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await page.reload();
+    await tab(page, 'Notizen').click();
+    for (const [name, id] of [['Notizen', 'n1'], ['Zähler', 'c1'], ['Träume', 'd1'], ['Verträge', 'k1']]) {
+      await tab(page, name).click();
+      await expect(page.locator('#selall')).toBeHidden();
+      await expect(page.locator('#sortb')).toBeVisible();
+      await card(page, id).scrollIntoViewIfNeeded();
+      const y = (await card(page, id).boundingBox()).y;
+      await longPress(page, card(page, id));
+      expect((await card(page, id).boundingBox()).y, name + ' ' + width).toBe(y);
+      await expect(page.locator('#sortb')).toBeHidden();
+      await expect(page.locator('#selbar [data-sa="all"]')).toHaveCount(0);
+      for (const b of await page.locator('#selall,#selbar button:visible').all()) await expect(b).toBeInViewport({ ratio: 1 });
+      // Kein Knopf ist zu schmal für seine Beschriftung.
+      expect(await page.locator('#selbar button:visible').evaluateAll(l => l.filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent))).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      if (id === 'n1') await page.locator('#selall').click();
+      // Alles gewählt: Der Knopf hebt die Auswahl wieder auf.
+      await expect(page.locator('#selall')).toHaveText('Alle abwählen');
+      await page.locator('#selall').click();
+      await expect(page.locator('#selbar')).toHaveCount(0);
+      await expect(page.locator('#selall')).toBeHidden();
+      await expect(page.locator('#sortb')).toBeVisible();
+    }
+  });
+}

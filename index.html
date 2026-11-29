@@ -134,7 +134,7 @@ textarea.dump{width:100%;height:140px;margin-top:10px;border:1px solid var(--lin
 .etc{text-align:center;min-width:0}
 .estat{display:block;font-size:12px;line-height:14px;height:14px;color:var(--muted)}
 .ebar .save{justify-self:end;color:var(--ink);font-weight:800}
-.efields{flex:1;overflow-y:auto;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 40px);max-width:620px;width:100%;margin:0 auto}
+.efields{flex:1;overflow-y:auto;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 40px + var(--kb,0px));max-width:620px;width:100%;margin:0 auto}
 .lbl{display:block;font-size:14px;font-weight:700;color:var(--muted);margin:20px 0 8px}
 .lbl:first-child{margin-top:0}
 .field{width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:17px;outline:none}
@@ -408,13 +408,17 @@ html[data-view="tiles"] .dream .dday span{margin:0}
 /* ===== Mehrfachauswahl ===== */
 .item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #selbar{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);padding:0 8px env(safe-area-inset-bottom,0px)}
-#selbar .in{max-width:620px;margin:0 auto;height:66px;display:flex;align-items:center;justify-content:space-between;gap:3px}
-#selbar button{flex:none;height:52px;min-width:44px;border-radius:12px;padding:0 3px;font-weight:700;font-size:11.5px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
-#selbar [data-sa="x"]{min-width:40px}
+#selbar .in{max-width:620px;margin:0 auto;height:66px;display:flex;align-items:center;justify-content:space-between;gap:5px}
+#selbar button{flex:1 1 auto;height:52px;min-width:44px;border-radius:12px;padding:0 3px;font-weight:700;font-size:11.5px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
 #selbar button[hidden]{display:none}
 #selbar button svg{width:20px;height:20px}
 #selbar .cnt{font-weight:800;font-size:14px;line-height:1}
 #selbar .del{background:var(--red);color:#fff}
+/* „Alle auswählen“ liegt über der Sortierung, ohne Platz zu verschieben: Die gehaltene Karte darf nicht springen. */
+.subrow{position:relative}
+body.selmode #sortb{visibility:hidden}
+#selall{position:absolute;right:0;top:50%;margin:-18px 0 0;padding-left:10px;background:var(--bg)}
+#selall[hidden]{display:none}
 body.selmode .fab{display:none!important}
 body.selmode #main .item[data-id]{position:relative}
 /* Der Kreis sitzt in der Ecke und braucht keinen Platz: Sonst brechen Titel um und die gehaltene Karte springt weg. */
@@ -550,7 +554,7 @@ mark{background:#FFE066;color:#161A26;border-radius:3px;padding:0 1px;margin:0 -
 <body>
 <div class="page">
   <h1 id="h1">Notizen</h1>
-  <div class="subrow"><div class="sub" id="sub"></div><button class="sortb" id="sortb" type="button" hidden></button></div>
+  <div class="subrow"><div class="sub" id="sub"></div><button class="sortb" id="sortb" type="button" hidden></button><button class="sortb" id="selall" type="button" hidden></button></div>
   <div id="tools">
     <div class="srow"><label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Suchen" autocomplete="off" aria-label="Suchen"></label><button class="vt" id="sfb" type="button" aria-label="Suche eingrenzen" title="Suche eingrenzen" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg></button><button class="vt" id="vt" type="button"></button></div>
     <div class="sfbar" id="sfbar" hidden></div>
@@ -579,7 +583,7 @@ mark{background:#FFE066;color:#161A26;border-radius:3px;padding:0 1px;margin:0 -
 
 <script>
 (function(){
-const VERSION='23';
+const VERSION='24';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2214,6 +2218,8 @@ function noteForm(){
     else if(c==='ol')document.execCommand('insertOrderedList');
     syncNote();updateBar();
   };
+  /* Das Feld behält beim Tippen auf den Knopf den Fokus, sonst klappt die Tastatur kurz zu */
+  ['pointerdown','mousedown'].forEach(t=>$('#cladd').addEventListener(t,e=>e.preventDefault()));
   $('#cladd').onclick=()=>addItem(draft.checklist.length);
   drawNbar();
   drawList();syncNote();
@@ -2280,7 +2286,35 @@ function drawList(focusAt){
     });
   });
   if(done.length){$('#clre').onclick=reopenDone;$('#clrm').onclick=removeDone}
-  if(focusAt!=null){const f=$(`#efields .clrow input[data-i="${focusAt}"]`);if(f){f.focus();const v=f.value;f.value='';f.value=v}}
+  if(focusAt!=null){const f=$(`#efields .clrow input[data-i="${focusAt}"]`);if(f){f.focus({preventScroll:true});const v=f.value;f.value='';f.value=v;showPoint()}}
+}
+/* Die Tastatur liegt auf vielen Handys über der Seite. Der verdeckte Teil kommt unten als Platz dazu,
+   damit sich auch das Ende der Notiz bis über die Tastatur schieben lässt. */
+function keyboardSpace(){
+  const vv=window.visualViewport,sc=$('#efields'),end=sc.offsetTop+sc.offsetHeight;
+  const on=!!draft&&!!vv&&vv.scale<1.01;
+  sc.style.setProperty('--kb',(on?Math.max(0,Math.round(end-vv.height)):0)+'px');
+  return on?Math.min(end,vv.offsetTop+vv.height):end;
+}
+/* Den Punkt, in dem geschrieben wird, ins Bild holen. Beim letzten Punkt auch den Knopf darunter. */
+function showPoint(){
+  const a=document.activeElement,row=a&&a.closest('#efields .clrow');
+  if(!row||!a.matches('input'))return;
+  const sc=$('#efields'),vv=window.visualViewport,bottom=keyboardSpace()-12;
+  const top=Math.max($('.rtbar').getBoundingClientRect().bottom,vv?vv.offsetTop:0)+8;
+  const r=row.getBoundingClientRect(),last=row.parentNode.id==='clw'&&!row.nextElementSibling;
+  const low=last?$('#cladd').getBoundingClientRect().bottom:r.bottom;
+  const d=low>bottom?Math.min(low-bottom,r.top-top):r.top<top?r.top-top:0;
+  if(d)sc.scrollTop+=d;
+}
+if(window.visualViewport){
+  let h0=visualViewport.height;
+  visualViewport.addEventListener('resize',()=>{
+    const h=visualViewport.height,less=h<h0;h0=h;
+    keyboardSpace();
+    /* Nur wenn die Tastatur aufgeht. Beim Zuklappen bleibt die Notiz, wo sie ist. */
+    if(less&&draft)showPoint();
+  });
 }
 /* Innerhalb der offenen oder der erledigten Punkte verschieben. Die andere Gruppe behält ihre Plätze. */
 function moveRow(done,from,to){
@@ -2649,14 +2683,15 @@ const SEL_PLURAL=n=>n+(n===1?' Eintrag':' Einträge');
 const visIds=()=>[...document.querySelectorAll('#main .item[data-id]')].filter(e=>!e.closest('.pv')&&!e.closest('.xres')).map(e=>e.dataset.id);
 const canColor=()=>tab==='notes'||tab==='counters';
 function drawSelBar(){
+  const all=$('#selall');all.hidden=!sel;
   if(!sel){if(selBar){selBar.remove();selBar=null}document.body.classList.remove('selmode');return}
   document.body.classList.add('selmode');
+  all.innerHTML=SEL_ALL+`<span>${sel.size===visIds().length?'Alle abwählen':'Alle auswählen'}</span>`;
   if(!selBar){
     selBar=document.createElement('div');selBar.id='selbar';
-    selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}<span class="cnt" aria-live="polite"></span></button><button data-sa="all">${SEL_ALL}Alle</button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="pin">${SEL_PIN}<span></span></button><button data-sa="fol">${FOLDER}Ordner</button><button data-sa="arch">${ARCH}<span></span></button><button data-sa="del" class="del">${TRASH}Löschen</button></div>`;
+    selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}<span class="cnt" aria-live="polite"></span></button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="pin">${SEL_PIN}<span></span></button><button data-sa="fol">${FOLDER}Ordner</button><button data-sa="arch">${ARCH}<span></span></button><button data-sa="del" class="del">${TRASH}Löschen</button></div>`;
     selBar.onclick=e=>{const b=e.target.closest('[data-sa]');if(!b)return;const a=b.dataset.sa;
       if(a==='x')exitSel();
-      else if(a==='all'){const v=visIds();if(sel.size===v.length)exitSel();else{sel=new Set(v);markSel()}}
       else if(a==='col')colorSel();
       else if(a==='pin')pinSel();
       else if(a==='fol')folderSel();
@@ -2674,6 +2709,7 @@ function drawSelBar(){
   ab.querySelector('span').textContent=allArchived()?'Holen':'Archiv';
   ab.setAttribute('aria-label',allArchived()?'Aus dem Archiv zurückholen':'Ins Archiv verschieben');
 }
+$('#selall').onclick=()=>{if(!sel)return;const v=visIds();if(sel.size===v.length)exitSel();else{sel=new Set(v);markSel()}};
 const allPinned=()=>!!sel&&[...sel].every(id=>items[id]&&items[id].pinned);
 function setArch(i,on){if(on)i.archived=true;else delete i.archived;i.archAt=Date.now()}
 function archive(ids,on){
