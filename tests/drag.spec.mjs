@@ -180,6 +180,7 @@ test.describe('Maus', () => {
   test('Beim Suchen gibt es keine Ordnerzeile, also auch kein Ziehen', async ({ page }) => {
     await seed(page, BASE);
     await page.locator('#q').fill('eins');
+    await expect(page.locator('#sub')).toContainText('Treffer');
     const p = await center(card(page, 'n1'));
     await page.mouse.move(p.x, p.y);
     await page.mouse.down();

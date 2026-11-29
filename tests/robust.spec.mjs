@@ -88,12 +88,21 @@ test.describe('Jedes Feld mit falschem Inhalt, auch Schadcode', () => {
       for (let i = 0; i < 2; i++) {
         for (const [kind, name] of AREAS) {
           await tab(page, name).click();
-          await expect(page.locator('#main .item')).toHaveCount(VALUES.length * (FIELDS.length + 1) + (kind === 'note' ? 1 : 0));
+          // Bis ans Ende scrollen, damit wirklich jede Karte gezeichnet wird
+          await expect.poll(async () => {
+            await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+            return page.locator('#main .item').count();
+          }, { timeout: 15000 }).toBe(VALUES.length * (FIELDS.length + 1) + (kind === 'note' ? 1 : 0));
           expect(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(412);
         }
         await tab(page, 'Notizen').click();
+        await expect.poll(async () => {
+          await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+          return card(page, 'real').count();
+        }, { timeout: 15000 }).toBe(1);
         await expect(card(page, 'real')).toContainText('Echte Notiz');
         await page.locator('#q').fill('Echte');
+        await expect(page.locator('#sub')).toContainText('Treffer');
         await expect(card(page, 'real')).toBeVisible();
         await page.locator('#q').fill('');
         await page.reload();

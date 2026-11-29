@@ -266,7 +266,7 @@ test('Im Papierkorb ändert sich nichts aus Versehen: Häkchen, Wischen, Ziehen,
   await item(page, 'n1').locator('[data-check]').click();
   await expect(page.locator('.dlg')).toHaveCount(1);
   await page.locator('.dlg .no').click();
-  await item(page, 'n1').focus();
+  await item(page, 'n1').locator('.ttl').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.dlg')).toHaveCount(1);
   await page.keyboard.press('Escape');

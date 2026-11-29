@@ -263,6 +263,7 @@ for (const a of AREAS) {
 
       // Beim Suchen wird nicht umsortiert.
       await page.locator('#q').fill('e');
+      await expect(page.locator('#sub')).toContainText('Treffer');
       await expect(page.locator('#main .item').first()).toBeVisible();
       const found = (await ids(page)).split(' ');
       if (found.length > 1) {

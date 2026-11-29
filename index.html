@@ -182,12 +182,16 @@ textarea.field.body{min-height:42vh;resize:none;font-family:var(--read);font-siz
 .today button span:last-child{color:var(--muted);white-space:nowrap}
 .today button span.hot:last-child{color:var(--red);font-weight:700}
 .cl{margin-top:8px;display:grid;gap:2px}
-.cli{display:flex;align-items:flex-start;gap:10px;font-size:16px;padding:3px 0;text-align:left;width:100%}
+.cli{display:flex;align-items:flex-start;gap:10px;font-size:16px;padding:3px 0;width:100%}
 .ck{flex:none;width:20px;height:20px;margin-top:1px;border:2px solid var(--muted);border-radius:6px;display:grid;place-items:center}
+/* Die Tippfläche ist größer als das Kästchen, reicht aber nicht bis zum Text */
+.cl{margin-left:-8px;padding-left:8px}
+button.ck{position:relative}
+button.ck::before{content:"";position:absolute;inset:-6px -9px -6px -10px}
 .ck svg{width:14px;height:14px;opacity:0}
-.cli[aria-checked="true"] .ck,.clrow .cb[aria-pressed="true"]{background:var(--ink);border-color:var(--ink)}
-.cli[aria-checked="true"] .ck svg,.clrow .cb[aria-pressed="true"] svg{opacity:1;color:var(--card)}
-.cli[aria-checked="true"] .t{text-decoration:line-through;color:var(--muted)}
+.cli.done .ck,.clrow .cb[aria-pressed="true"]{background:var(--ink);border-color:var(--ink)}
+.cli.done .ck svg,.clrow .cb[aria-pressed="true"] svg{opacity:1;color:var(--card)}
+.cli.done .t{text-decoration:line-through;color:var(--muted)}
 .more{font-size:14px;color:var(--muted);margin-top:2px}
 .prog{font-size:13px;color:var(--ink);font-weight:700}
 .clrow{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 6px 4px 12px;margin-top:6px}
@@ -238,7 +242,15 @@ textarea.field.body{min-height:42vh;resize:none;font-family:var(--read);font-siz
 .tacts .r{background:var(--ink-weak);color:var(--ink)}
 .tacts .d{color:var(--red);border:1.5px solid var(--red)}
 
+.ttl{outline:none}
+.item:has(.ttl:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+@supports not selector(:has(a)){.ttl:focus-visible{text-decoration:underline}}
+.vh{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.list.cont{margin-top:10px}
+html[data-view="tiles"] .list.cont:not(.man){margin-top:6px}
 /* Farben */
+/* Auf farbigen Karten wäre das normale Grau zu blass */
+.item[data-color]{--muted:color-mix(in srgb,var(--text) 80%,var(--card))}
 .item[data-color]{border:1.5px solid color-mix(in srgb,var(--c) 55%,var(--card));border-left:8px solid var(--c);background:color-mix(in srgb,var(--c) var(--tint),var(--card))}
 .item[data-color] .tag{background:color-mix(in srgb,var(--c) 22%,var(--card));color:var(--text)}
 .colors{display:flex;gap:10px;align-items:center;padding:12px 2px 2px;overflow-x:auto;scrollbar-width:none}
@@ -320,7 +332,7 @@ select.field{appearance:auto;-webkit-appearance:auto;margin-top:8px;font-size:16
 .stats .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stats .nums b{display:block;font-size:26px;font-weight:800;font-variation-settings:"wdth" 80;line-height:1.1}
 .stats .nums span{font-size:12px;color:var(--muted);font-weight:600}
-.stats h3{margin:14px 0 8px;font-size:14px;color:var(--muted)}
+.stats h2{margin:14px 0 8px;font-size:14px;color:var(--muted)}
 .stats .chips{padding:0;flex-wrap:wrap}
 .moods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .moodbtn{border:1.5px solid var(--line);border-radius:12px;padding:10px 2px;background:var(--card);font-weight:600;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -603,7 +615,7 @@ body.dragging .fchip[data-lock]{display:none}
 </style>
 </head>
 <body>
-<div class="page">
+<main class="page">
   <h1 id="h1">Notizen</h1>
   <div class="subrow"><div class="sub" id="sub"></div><button class="sortb" id="sortb" type="button" hidden></button><div class="selbtns"><button class="sortb" id="sellock" type="button" hidden></button><button class="sortb" id="selall" type="button" hidden></button></div></div>
   <div id="tools">
@@ -613,12 +625,11 @@ body.dragging .fchip[data-lock]{display:none}
     <div class="colors" id="colors"></div>
   </div>
   <div id="top"></div>
-  <main id="main"></main>
-</div>
-
+  <div id="main"></div>
 <button class="fab" id="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span id="fabl">Notiz</span></button>
+</main>
 
-<nav><div class="in" role="tablist" id="nav"></div></nav>
+<nav aria-label="Bereiche"><div class="in" role="tablist" id="nav" aria-label="Bereiche"></div></nav>
 
 <div class="editor" id="editor" role="dialog" aria-modal="true" aria-labelledby="etitle">
   <div class="ebar">
@@ -634,7 +645,7 @@ body.dragging .fchip[data-lock]{display:none}
 
 <script>
 (function(){
-const VERSION='31';
+const VERSION='32';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1348,7 +1359,7 @@ function drawNav(){
   const nav=$('#nav');nav.style.setProperty('--n',tabs.length);
   nav.innerHTML=tabs.map(t=>`<button class="tab" role="tab" data-tab="${t.id}" aria-selected="${t.id===tab}" aria-label="${t.title}">${svg(t.icon)}<span>${t.id==='settings'&&tabs.length>4?'Optionen':t.title}</span></button>`).join('');
 }
-function go(t){exitSel();tab=t;q='';sf={...SF0};archSec=null;trashSec=null;lockSec=null;folderFilter=null;colorFilter=null;tagFilter=null;$('#q').value='';try{localStorage.setItem(LST,tab)}catch(e){}render();window.scrollTo(0,0)}
+function go(t){exitSel();pg.key='';tab=t;q='';sf={...SF0};archSec=null;trashSec=null;lockSec=null;folderFilter=null;colorFilter=null;tagFilter=null;$('#q').value='';try{localStorage.setItem(LST,tab)}catch(e){}render();window.scrollTo(0,0)}
 $('#nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)};
 
 /* ---------- Rendern ---------- */
@@ -1387,6 +1398,7 @@ function render(){
   }
   $('#top').innerHTML=top;
   openSwipe=null;
+  pg.rows=[];pg.at=0;if(moreSeen)moreSeen.disconnect();
   if(inLock()&&!viewKind(sec.kind).length)
     $('#main').innerHTML=`<div class="empty"><strong>Hier sind noch keine gesperrten ${sec.many}</strong><p>Halte draußen einen Eintrag gedrückt und tippe oben auf „Sperren“. Oder lege hier gleich etwas Neues an.</p></div>`;
   else if(inTrash()&&!viewKind(sec.kind).length)
@@ -1420,10 +1432,10 @@ function searchPrev(text){
   return at.length&&Math.min(...at)>60?around(text):text;
 }
 /* Treffer erst nach dem Zeichnen markieren, und nur in reinem Text. So kann kein Inhalt als Code ausgeführt werden. */
-function markHits(){
+function markHits(roots=[$('#main')]){
   const ts=terms();if(!ts.length)return;
   const re=new RegExp(ts.sort((a,b)=>b.length-a.length).map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'gi');
-  document.querySelectorAll('#main .item h3,#main .item .preview,#main .item .cli .t,#main .item .tag,#main .item .when,#main .xhit strong,#main .xhit small').forEach(el=>{
+  roots.flatMap(r=>[...r.querySelectorAll('.item h3,.item .preview,.item .cli .t,.item .tag,.item .when,.xhit strong,.xhit small')]).forEach(el=>{
     const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),list=[];
     while(w.nextNode())list.push(w.currentNode);
     list.forEach(node=>{
@@ -1765,7 +1777,7 @@ function drawFilters(){
   cw.innerHTML=`<button class="cdot all" data-cf="" aria-pressed="${!colorFilter&&!tagFilter}">Alle</button>`
     +dots.map(d=>`<button class="cdot" data-cf="${d.v}" style="--c:${d.c}" aria-pressed="${colorFilter===d.v}" aria-label="${esc(d.l)}"></button>`).join('')
     +(dots.length&&chips.length?'<span class="sep"></span>':'')
-    +chips.map(c=>c.cat?`<button class="chip" data-cf="${c.v}" aria-pressed="${colorFilter===c.v}">${esc(c.l)}</button>`:`<button class="chip" data-tag="${esc(c.v)}" aria-pressed="${same(c.v,tagFilter)}">${esc(c.l)}</button>`).join('');
+    +chips.map(c=>c.cat?`<button class="chip" data-cf="${c.v}" aria-pressed="${colorFilter===c.v}">${esc(c.l)}</button>`:`<button class="chip" data-tag="${esc(c.v)}" aria-pressed="${!!same(c.v,tagFilter)}">${esc(c.l)}</button>`).join('');
 }
 $('#colors').onclick=e=>{
   const c=e.target.closest('[data-cf]'),t=e.target.closest('[data-tag]');
@@ -1796,6 +1808,51 @@ function togglePin(id){
   toast(on?'Angepinnt':'Nicht mehr angepinnt','Rückgängig',()=>put(!on));
 }
 
+/* Karten schrittweise zeichnen: zuerst PAGE Stück, beim Scrollen kommen weitere dazu.
+   Jeder Schwung hat eine eigene Liste. So springen bei zwei Spalten die Karten nicht um, die schon dastehen.
+   pg.rows enthält immer alle Einträge der Ansicht, auch die noch nicht gezeichneten. */
+const PAGE=100;
+let pg={key:'',n:PAGE,at:0,rows:[],man:false};
+const moreSeen='IntersectionObserver'in window?new IntersectionObserver(es=>{
+  if(!es.some(e=>e.isIntersecting))return;
+  const els=moreCards();
+  if(searching())markHits(els);
+  markEls(els.flatMap(e=>[...e.querySelectorAll('.item[data-id]')]));
+},{rootMargin:'1200px 0px'}):null;
+/* groups: [Überschrift, Einträge, Funktion für die Karte] */
+function drawCards(top,groups,man){
+  const key=JSON.stringify([tab,q,sf,folderFilter,colorFilter,tagFilter,archSec,trashSec,lockSec,S.view,sortMode(tab)]);
+  pg={key,n:key===pg.key?pg.n:PAGE,at:0,man,rows:groups.flatMap(([t,l,card])=>l.map((x,k)=>({i:Array.isArray(x)?x[0]:x,html:()=>card(x),first:!k,t})))};
+  $('#main').innerHTML=top+'<div id="more" aria-hidden="true"></div>';
+  const n=moreSeen?pg.n:pg.rows.length;
+  do moreCards();while(pg.at<Math.min(n,pg.rows.length));
+}
+function moreCards(){
+  const box=$('#more'),end=Math.min(pg.rows.length,pg.at+PAGE);
+  if(!box||pg.at>=end)return[];
+  let h='';
+  for(let k=pg.at;k<end;k++){
+    const r=pg.rows[k];
+    if(r.first||k===pg.at){
+      if(k>pg.at)h+='</ul>';
+      if(r.first)h+=r.t?`<h2 class="group">${r.t}</h2>`:`<h2 class="vh">${secById(tab).many}</h2>`;
+      h+=`<ul class="list${pg.man?' man':''}${r.first?'':' cont'}">`;
+    }
+    h+=wrap(r.i,r.html());
+  }
+  const t=document.createElement('template');t.innerHTML=h+'</ul>';
+  const els=[...t.content.children];
+  box.before(...els);
+  pg.at=end;pg.n=Math.max(pg.n,end);
+  if(moreSeen)moreSeen.disconnect();
+  /* Neu anmelden: Reicht der Schwung noch nicht bis unter den Rand, kommt gleich der nächste */
+  if(end>=pg.rows.length)box.remove();else if(moreSeen)moreSeen.observe(box);
+  return els;
+}
+/* Der Titel ist der Knopf, der die Karte öffnet. Die ganze Karte kann keiner sein, weil in ihr selbst Knöpfe liegen.
+   Antippen geht trotzdem überall auf der Karte. Ein echter Knopf ließe sich nicht auf drei Zeilen kürzen. */
+const ttl=t=>`<span class="ttl" role="button" tabindex="0">${esc(t)}</span>`;
+
 /* Notizen */
 function noteCard(n){
   const body=(n.body||'').trim();
@@ -1806,10 +1863,10 @@ function noteCard(n){
   const cl=[...pts.filter(x=>!x.done),...pts.filter(x=>x.done)].sort((a,b)=>found(b)-found(a));
   const done=cl.filter(x=>x.done).length;
   const wc=wordCount(body);
-  return `<div class="item haspin" data-id="${esc(n.id)}"${colorAttr(n.color)} role="button" tabindex="0"><div class="row"><h3>${n.deletedAt&&n.pinned?PIN:''}${esc(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short'})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
+  return `<div class="item haspin" data-id="${esc(n.id)}"${colorAttr(n.color)}><div class="row"><h3>${n.deletedAt&&n.pinned?PIN:''}${ttl(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short'})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
     ${dueLine(n)}
     ${prev?`<p class="preview">${esc(searchPrev(prev))}</p>`:''}
-    ${cl.length?`<div class="cl"><div class="prog">${done} von ${cl.length} erledigt</div>${cl.slice(0,5).map(x=>`<button class="cli" role="checkbox" aria-checked="${!!x.done}" data-note="${esc(n.id)}" data-check="${esc(x.id)}"><span class="ck">${TICK}</span><span class="t">${esc(x.text)}</span></button>`).join('')}${cl.length>5?`<div class="more">+ ${cl.length-5} weitere</div>`:''}</div>`:''}
+    ${cl.length?`<div class="cl"><div class="prog">${done} von ${cl.length} erledigt</div>${cl.slice(0,5).map(x=>`<span class="cli${x.done?' done':''}"><button class="ck" role="checkbox" aria-checked="${!!x.done}" aria-label="${esc(x.text)}" data-note="${esc(n.id)}" data-check="${esc(x.id)}">${TICK}</button><span class="t">${esc(x.text)}</span></span>`).join('')}${cl.length>5?`<div class="more">+ ${cl.length-5} weitere</div>`:''}</div>`:''}
     ${(n.tags||[]).length?`<div class="tags">${n.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:''}${folderTag(n)}${cornerBtn(n)}</div>`;
 }
 function renderNotes(){
@@ -1819,13 +1876,13 @@ function renderNotes(){
   if(isMan('notes'))ensurePos('note');
   l.sort(noteCmp());
   if(!l.length)return emptyMsg(secById('notes'),viewKind('note').length,'Tippe unten rechts auf „Neue Notiz“, um loszuschreiben.');
-  $('#main').innerHTML='<ul class="list'+(isMan('notes')?' man':'')+'">'+l.map(n=>wrap(n,noteCard(n))).join('')+'</ul>';
+  drawCards('',[['',l,noteCard]],isMan('notes'));
 }
 
 /* Zähler */
 function counterCard(c,pv){
   const r=calc(c);
-  return `<div class="item counter${pv?'':' haspin'}" data-id="${esc(c.id)}" data-tone="${r.tone}"${colorAttr(c.color)} role="button" tabindex="0"><div class="info"><h3>${(pv||c.deletedAt)&&c.pinned?PIN:''}${esc(c.title||'Ohne Namen')}</h3>
+  return `<div class="item counter${pv?'':' haspin'}" data-id="${esc(c.id)}" data-tone="${r.tone}"${colorAttr(c.color)}><div class="info"><h3>${(pv||c.deletedAt)&&c.pinned?PIN:''}${pv?esc(c.title||'Ohne Namen'):ttl(c.title||'Ohne Namen')}</h3>
     <div class="when">${esc(r.when)}</div>${r.extra?`<div class="extra">${esc(r.extra)}</div>`:''}
     ${r.best?`<div class="extra">${esc(r.best)}</div>`:''}
     ${r.next?`<div class="extra">${esc(r.next)}</div>`:''}
@@ -1834,9 +1891,9 @@ function counterCard(c,pv){
     ${c.note?`<p class="preview">${esc(c.note)}</p>`:''}${folderTag(c)}</div>
     <div class="num"><b>${r.num}</b><span>${esc(r.unit)}</span></div>${pv?'':cornerBtn(c)}</div>`;
 }
-function manList(l,card){
+function manCards(top,l,card){
   ensurePos(l[0].kind);
-  return'<ul class="list man">'+l.sort(byManual).map(i=>wrap(i,card(i))).join('')+'</ul>';
+  drawCards(top,[['',l.sort(byManual),card]],true);
 }
 function counterGroups(all){
   const rest=all.filter(c=>!c.pinned);
@@ -1847,9 +1904,8 @@ function counterGroups(all){
 function renderCounters(){
   const all=inFolder(viewKind('counter')).filter(hit).filter(c=>!colorFilter||c.color===colorFilter);
   if(!all.length)return emptyMsg(secById('counters'),viewKind('counter').length,'Ein Zähler zeigt dir, wie viele Tage seit oder bis zu einem Datum vergehen. Tippe unten rechts auf „Neuer Zähler“.');
-  if(isMan('counters')){$('#main').innerHTML=manList(all,counterCard);return}
-  const grp=(t,l)=>l.length?`<h2 class="group">${t}</h2><ul class="list">${l.map(c=>wrap(c,counterCard(c))).join('')}</ul>`:'';
-  $('#main').innerHTML=counterGroups(all).map(g=>grp(...g)).join('');
+  if(isMan('counters')){manCards('',all,c=>counterCard(c));return}
+  drawCards('',counterGroups(all).map(([t,l])=>[t,l,c=>counterCard(c)]));
 }
 
 /* Träume */
@@ -1860,9 +1916,9 @@ function dreamCard(d){
   const head=title||text.split('\n')[0].slice(0,80)||'Traum';
   const prev=title?text:text.split('\n').slice(1).join('\n').trim()||(text.length>80?text.slice(80):'');
   const meta=[m&&m[0]!=='neutral'?`<span class="pill m" style="--c:${moodVar(m)}">${m[1]}</span>`:'',d.lucid?'<span class="pill">Klartraum</span>':'',d.recurring?'<span class="pill">Wiederkehrend</span>':''].join('');
-  return `<div class="item dream${d.deletedAt?' haspin hasback':''}" data-id="${esc(d.id)}"${m&&m[2]?colorAttr(m[2]):''} role="button" tabindex="0">
+  return `<div class="item dream${d.deletedAt?' haspin hasback':''}" data-id="${esc(d.id)}"${m&&m[2]?colorAttr(m[2]):''}>
     <div class="dday"><b>${p.d}</b><span>${WD[new Date(U(p)).getUTCDay()]}</span>${isMan('dreams')?`<span>${new Date(U(p)).toLocaleDateString('de-DE',{month:'short',year:'numeric',timeZone:'UTC'})}</span>`:''}</div>
-    <div class="dinfo"><h3>${esc(head)}</h3>${prev?`<p class="preview">${esc(searchPrev(prev))}</p>`:''}
+    <div class="dinfo"><h3>${ttl(head)}</h3>${prev?`<p class="preview">${esc(searchPrev(prev))}</p>`:''}
     ${meta?`<div class="dmeta">${meta}</div>`:''}
     ${(d.symbols||[]).length?`<div class="tags">${d.symbols.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</div>`:''}${folderTag(d)}</div>${backBtn(d)}</div>`;
 }
@@ -1878,28 +1934,28 @@ function renderDreams(){
     const ym=today().slice(0,7),month=allD.filter(d=>(d.date||'').startsWith(ym)).length,lucid=allD.filter(d=>d.lucid).length;
     const top=symbolCounts().filter(s=>s.n>1).slice(0,8);
     h+=`<div class="stats"><div class="nums"><div><b>${month}</b><span>diesen Monat</span></div><div><b>${allD.length}</b><span>insgesamt</span></div><div><b>${lucid}</b><span>Klarträume</span></div></div>
-      ${top.length?`<h3>Kommt bei dir oft vor</h3><div class="chips">${top.map(s=>`<button class="chip" data-symf="${esc(s.name)}">${esc(s.name)} · ${s.n}</button>`).join('')}</div>`:''}</div>`;
+      ${top.length?`<h2>Kommt bei dir oft vor</h2><div class="chips">${top.map(s=>`<button class="chip" data-symf="${esc(s.name)}">${esc(s.name)} · ${s.n}</button>`).join('')}</div>`:''}</div>`;
   }
   if(!l.length){
     if(!allD.length&&!activeFolder()){$('#main').innerHTML=`<div class="empty"><strong>Noch keine Träume</strong><p>Schreib deinen Traum gleich nach dem Aufwachen auf – nach wenigen Minuten ist das meiste vergessen. Tippe unten rechts auf „Neuer Traum“.</p></div>`;return}
     $('#main').innerHTML=h+noHits();return;
   }
-  if(isMan('dreams')){$('#main').innerHTML=h+manList(l,dreamCard);return}
-  let cur='';
+  if(isMan('dreams')){manCards(h,l,dreamCard);return}
+  let cur='';const groups=[];
   for(const d of l){
     const key=(d.date||today()).slice(0,7);
-    if(key!==cur){if(cur)h+='</ul>';cur=key;const p=P(key+'-01');h+=`<h2 class="group">${new Date(U(p)).toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'})}</h2><ul class="list">`}
-    h+=wrap(d,dreamCard(d));
+    if(key!==cur){cur=key;groups.push([new Date(U(P(key+'-01'))).toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'}),[],dreamCard])}
+    groups[groups.length-1][1].push(d);
   }
-  $('#main').innerHTML=h+'</ul>';
+  drawCards(h,groups);
 }
 
 /* Verträge */
-function contractCard(c,info){
+function contractCard(c,info,pv){
   const r=info||contractInfo(c),cat=catOf(c.cat),iv=IV[c.interval]||IV.month;
   const who=[c.provider,cat[1]].filter(Boolean).join(' · ');
-  return `<div class="item contract${c.deletedAt?' haspin hasback':''}" data-id="${esc(c.id)}" data-tone="${r.tone}"${cat[2]?colorAttr(cat[2]):''} role="button" tabindex="0">
-    <div class="info"><h3>${esc(c.title||'Ohne Namen')}</h3>${who?`<div class="when">${esc(who)}</div>`:''}
+  return `<div class="item contract${c.deletedAt?' haspin hasback':''}" data-id="${esc(c.id)}" data-tone="${r.tone}"${cat[2]?colorAttr(cat[2]):''}>
+    <div class="info"><h3>${pv?esc(c.title||'Ohne Namen'):ttl(c.title||'Ohne Namen')}</h3>${who?`<div class="when">${esc(who)}</div>`:''}
       <div class="kline">${esc(r.label)}</div>${r.sub?`<div class="extra">${esc(r.sub)}</div>`:''}${folderTag(c)}</div>
     ${+c.cost?`<div class="num money"><b>${money(c.cost)}</b><span>${iv[1]}</span></div>`:''}${backBtn(c)}</div>`;
 }
@@ -1924,9 +1980,8 @@ function renderContracts(){
       ${byCat.length>1?`<div class="cats">${byCat.map(x=>`<div class="cat"><div><span>${esc(x.k[1])}</span><span>${money(x.v)}</span></div><div class="bar"><i style="width:${Math.max(4,x.v/max*100)}%"></i></div></div>`).join('')}</div>`:''}</div>`;
   }
   if(!l.length){$('#main').innerHTML=h+noHits();return}
-  if(isMan('contracts')){$('#main').innerHTML=h+manList(l,c=>contractCard(c));return}
-  const grp=(t,list)=>list.length?`<h2 class="group">${t}</h2><ul class="list">${list.map(([c,r])=>wrap(c,contractCard(c,r))).join('')}</ul>`:'';
-  $('#main').innerHTML=h+contractGroups(l).map(g=>grp(...g)).join('');
+  if(isMan('contracts')){manCards(h,l,c=>contractCard(c));return}
+  drawCards(h,contractGroups(l).map(([t,list])=>[t,list,([c,r])=>contractCard(c,r)]));
 }
 
 /* ---------- Papierkorb ---------- */
@@ -3489,14 +3544,24 @@ function syncContractFields(){
 }
 function kpv(){
   const d=draft,clean={...d};delete clean._touched;
-  $('#pv').innerHTML='<li>'+contractCard({...clean,title:d.title||'Ohne Namen'})+'</li>';
+  $('#pv').innerHTML='<li>'+contractCard({...clean,title:d.title||'Ohne Namen'},null,true)+'</li>';
   calBox();
   const iv=IV[d.interval]||IV.month;
   $('#kmon').textContent=+d.cost&&iv[0]!==1?'Entspricht '+money(monthly(d))+' im Monat, '+money(monthly(d)*12)+' im Jahr':(+d.cost?money(+d.cost*12)+' im Jahr':'');
 }
 
 /* ---------- Events ---------- */
-$('#q').oninput=e=>{q=e.target.value.trim();render()};
+/* Erst suchen, wenn das Tippen kurz pausiert. Ein leeres Feld gilt sofort. */
+let qT=0;
+function runQ(){
+  clearTimeout(qT);
+  /* Nicht mitten in einem Tipp auf eine Karte neu zeichnen, sonst geht er verloren */
+  if(held){qT=setTimeout(runQ,60);return}
+  const v=$('#q').value.trim();
+  if(v!==q){q=v;render()}
+}
+$('#q').oninput=e=>{clearTimeout(qT);if(e.target.value.trim())qT=setTimeout(runQ,130);else runQ()};
+$('#q').onkeydown=e=>{if(e.key==='Enter')runQ()};
 function openById(id){const i=get(id);if(!i)return;if(i.deletedAt&&inTrash()){trashWin(id);return}if(!i.deletedAt)openEditor(i,false)}
 $('#top').onclick=e=>{
   if(e.target.closest('[data-vclose]')){vClose();return}
@@ -3526,7 +3591,12 @@ $('#main').onclick=e=>{
   if(c){const n=get(c.dataset.note);const x=n&&(n.checklist||[]).find(y=>y.id===c.dataset.check);if(x){x.done=!x.done;touch(n);render()}return}
   const b=e.target.closest('.item[data-id]');if(b&&!b.closest('.pv'))openById(b.dataset.id);
 };
-$('#main').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.item[data-id]')){e.preventDefault();if(sel)toggleSel(e.target.dataset.id);else openById(e.target.dataset.id)}};
+$('#main').onkeydown=e=>{
+  if((e.key!=='Enter'&&e.key!==' ')||!e.target.matches('.item[data-id] .ttl'))return;
+  e.preventDefault();
+  const id=e.target.closest('.item').dataset.id;
+  if(sel)toggleSel(id);else openById(id);
+};
 
 /* ---------- Mehrfachauswahl (gedrückt halten) ---------- */
 let sel=null,lp=null,lpFired=false,selBar=null;
@@ -3535,7 +3605,7 @@ const SEL_PAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const SEL_ALL=svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/>',2.2);
 const SEL_PIN=svg('<path d="M9 4h6l-1 6 3.5 3.5h-11L10 10z"/><path d="M12 13.5V20"/>',2.2);
 const SEL_PLURAL=n=>n+(n===1?' Eintrag':' Einträge');
-const visIds=()=>[...document.querySelectorAll('#main .item[data-id]')].filter(e=>!e.closest('.pv')&&!e.closest('.xres')).map(e=>e.dataset.id);
+const visIds=()=>pg.rows.map(r=>r.i.id);
 const canColor=()=>tab==='notes'||tab==='counters';
 function drawSelBar(){
   const all=$('#selall'),lk=$('#sellock');all.hidden=!sel;lk.hidden=!sel||inTrash()||inLock();
@@ -3544,7 +3614,7 @@ function drawSelBar(){
   all.innerHTML=SEL_ALL+`<span>${sel.size===visIds().length?'Alle abwählen':'Alle auswählen'}</span>`;
   lk.innerHTML=LOCK_I+'<span>Sperren</span>';
   if(!selBar){
-    selBar=document.createElement('div');selBar.id='selbar';
+    selBar=document.createElement('div');selBar.id='selbar';selBar.setAttribute('role','region');selBar.setAttribute('aria-label','Auswahl');
     selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}<span class="cnt" aria-live="polite"></span></button><button data-sa="back">${BACK_I}Wiederherstellen</button><button data-sa="open">${UNLOCK_I}Entsperren</button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="fol">${FOLDER}Ordner</button><button data-sa="arch">${ARCH}<span></span></button><button data-sa="del" class="del">${TRASH}Löschen</button></div>`;
     selBar.onclick=e=>{const b=e.target.closest('[data-sa]');if(!b)return;const a=b.dataset.sa;
       if(a==='x')exitSel();
@@ -3580,9 +3650,16 @@ function archiveFromEditor(){
   shutEditor();
   if(items[id])archive([id],on);else render();
 }
+function markEls(list){
+  list.forEach(e=>{
+    const on=!!sel&&sel.has(e.dataset.id),t=e.querySelector('.ttl');
+    e.classList.toggle('sel',on);
+    if(t){if(sel)t.setAttribute('aria-pressed',on);else t.removeAttribute('aria-pressed')}
+  });
+}
 function markSel(){
   if(sel){const v=new Set(visIds());sel=new Set([...sel].filter(id=>v.has(id)));if(!sel.size)sel=null}
-  document.querySelectorAll('#main .item[data-id]').forEach(e=>{const on=!!sel&&sel.has(e.dataset.id)&&!e.closest('.pv');e.classList.toggle('sel',on)});
+  markEls(document.querySelectorAll('#main .item[data-id]'));
   drawSelBar();
   syncBack();
 }

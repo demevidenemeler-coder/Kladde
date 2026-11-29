@@ -214,7 +214,7 @@ test.describe('Suche', () => {
     await expect(card(page, 'n1').locator('.preview mark')).toHaveText('Nadel');
     await expect(card(page, 'n2').locator('.cli').first()).toContainText('Nadel kaufen');
     // Abhaken trifft trotzdem den richtigen Punkt
-    await card(page, 'n2').locator('.cli').first().click();
+    await card(page, 'n2').locator('[data-check]').first().click();
     expect((await stored(page)).n2.checklist[8].done).toBe(false);
   });
 
@@ -314,6 +314,7 @@ test.describe('Suche eingrenzen', () => {
     await page.setViewportSize({ width: 360, height: 640 });
     await seed(page, DATA);
     await page.locator('#q').fill('rot');
+    await expect(page.locator('#sub')).toContainText('Treffer');
     const box = await page.locator('.search').boundingBox(), inp = await page.locator('#q').boundingBox();
     expect(inp.x + inp.width).toBeLessThanOrEqual(box.x + box.width);
     await expect(page.locator('#vt')).toBeInViewport({ ratio: 1 });
