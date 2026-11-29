@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { test, expect, seed, tab, group } from './helpers.mjs';
+import { test, expect, seed, tab, group, openTrash } from './helpers.mjs';
 
 const dream = (id, date, extra = {}) => ({ id, kind: 'dream', date, title: '', text: 'Traum ' + id, symbols: [], ...extra });
 
@@ -301,9 +301,10 @@ test.describe('Einstellungen', () => {
       { id: 'n1', kind: 'note', title: 'Frisch gelöscht', body: '', tags: [], checklist: [], deletedAt: now - 3 * day },
       { id: 'n2', kind: 'note', title: 'Uralt gelöscht', body: '', tags: [], checklist: [], deletedAt: now - 31 * day },
     ]);
-    await tab(page, 'Einstellungen').click();
-    await expect(page.locator('.trash').first()).toContainText('Frisch gelöscht');
+    await openTrash(page);
+    await expect(page.locator('#main .item')).toContainText('Frisch gelöscht');
     await expect(page.locator('#main')).not.toContainText('Uralt gelöscht');
-    await expect(page.locator('.trash').first()).toContainText('in 27 Tagen');
+    await page.locator('#main .item h3').click();
+    await expect(page.locator('.dlg p')).toContainText('in 27 Tagen');
   });
 });

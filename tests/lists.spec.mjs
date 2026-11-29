@@ -1,5 +1,5 @@
 // Checklisten (verschieben, erledigte unten), Notizen kopieren, Vorlagen, Ziele bei Zählern.
-import { test, expect, seed, tab, TODAY, tool } from './helpers.mjs';
+import { test, expect, seed, tab, TODAY, tool, openTrash } from './helpers.mjs';
 
 const pt = (id, text, done = false) => ({ id, text, done });
 const note = (id, title, extra = {}) => ({ id, kind: 'note', title, body: '', html: '', tags: [], checklist: [], ...extra });
@@ -257,8 +257,10 @@ test.describe('Kopieren und Vorlagen', () => {
     await expect(page.locator('.dlg p')).toContainText('1 Vorlage');
     await page.locator('.dlg .yes').click();
     await expect(page.locator('.toast')).toContainText('0 Einträge');
-    await expect(page.locator('#main')).toContainText('Der Papierkorb ist leer');
     await tab(page, 'Notizen').click();
+    await openTrash(page);
+    await expect(page.locator('#main')).toContainText('Der Papierkorb ist leer');
+    await page.locator('#folders [data-folder=""]').click();
     await page.locator('#fab').click();
     await expect(page.locator('[data-tpl]')).toHaveCount(0);
   });

@@ -1,5 +1,5 @@
 // Aufgeräumte Notiz (Checklisten-Knopf, Leiste unten) und Optionen in Gruppen. Es darf keine Funktion fehlen.
-import { test, expect, seed, tab, TODAY, tool, closeTool, group } from './helpers.mjs';
+import { test, expect, seed, tab, TODAY, tool, closeTool, group, openTrash } from './helpers.mjs';
 
 const OLD = new Date('2026-03-05T10:00:00+01:00').getTime();
 const note = (id, title, extra = {}) => ({ id, kind: 'note', title, body: 'Text', html: '<div>Text</div>', tags: [], checklist: [], updatedAt: OLD, ...extra });
@@ -170,15 +170,13 @@ test.describe('Optionen in Gruppen', () => {
   test('Jede Einstellung ist noch erreichbar', async ({ page }) => {
     await seed(page, [note('n1', 'Gelöscht', { deletedAt: TODAY.getTime() - 1000 })]);
     await tab(page, 'Einstellungen').click();
-    await expect(page.locator('[data-grp] strong')).toHaveText(['Aussehen', 'Bereiche und Start', 'Sicherung', 'Papierkorb', 'Datenschutz']);
+    await expect(page.locator('[data-grp] strong')).toHaveText(['Aussehen', 'Bereiche und Start', 'Sicherung', 'Datenschutz']);
     await expect(page.locator('.gbody:visible')).toHaveCount(0);
     await expect(page.locator('[data-grp="backup"] small')).toHaveText('Letzte Sicherungsdatei heute');
-    await expect(page.locator('[data-grp="trash"] small')).toHaveText('1 Eintrag');
     const all = {
       look: ['view', 'theme', 'fontSize', 'previewLines'].map(k => `[data-set="${k}"]`),
       areas: ['notes', 'counters', 'dreams', 'contracts'].map(k => `[data-sec="${k}"]`).concat('#startsel', '[data-flag="showToday"]'),
       backup: ['#bsave', '#bload', '[data-flag="backupEncrypt"]', '[data-set="backupDays"]', '#snaps', '.stat'],
-      trash: ['[data-set="trashDays"]', '[data-restore="n1"]', '[data-purge="n1"]', '#empty'],
       privacy: ['#pnet', '#ppers', '#pchk', '.setrow'],
     };
     for (const [g, list] of Object.entries(all)) {
@@ -187,6 +185,12 @@ test.describe('Optionen in Gruppen', () => {
     }
     await expect(page.locator('#g-backup')).toContainText('Automatische Kopien');
     await expect(page.locator('.ver')).toBeVisible();
+    // Alles aus dem Papierkorb steht jetzt beim Bereich selbst.
+    await tab(page, 'Notizen').click();
+    await openTrash(page);
+    for (const s of ['[data-set="trashDays"]', '[data-restore="n1"]', '#empty']) await expect(page.locator('#main ' + s).first(), s).toBeVisible();
+    await page.locator('#main .item h3').click();
+    for (const s of ['[data-tback]', '[data-tdel]']) await expect(page.locator('.dlg ' + s), s).toBeVisible();
   });
 
   test('Gruppen bleiben nach einer Änderung offen und lassen sich wieder schließen', async ({ page }) => {

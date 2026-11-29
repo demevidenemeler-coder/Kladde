@@ -275,6 +275,136 @@ test.describe('Finger', () => {
     await expect(page.locator('#ghost')).toHaveCount(0);
   });
 
+  for (const sort of ['updated', 'manual']) {
+    test('Kachel nach links schieben zeigt die rote Leiste, erst Antippen löscht (' + sort + ')', async ({ page }) => {
+      await seed(page, [...BASE, ...many(6)]);
+      if (sort === 'manual') {
+        await page.locator('#sortb').click();
+        await page.locator('.dlg [data-sort="manual"]').click();
+      }
+      const f = await finger(page);
+      const del = id => page.locator(`[data-del="${id}"]`);
+      const x = id => card(page, id).evaluate(e => Math.round(new DOMMatrix(getComputedStyle(e).transform).e));
+      const swipe = async (id, dx) => {
+        // Nach dem Loslassen werden Klicks kurz ignoriert, und die Karte gleitet noch.
+        await page.waitForTimeout(450);
+        const p = await center(card(page, id));
+        await f.down(p);
+        await f.move({ x: p.x + dx, y: p.y }, 12);
+        await f.up();
+      };
+      await card(page, 'n1').scrollIntoViewIfNeeded();
+      await expect(del('n1')).toBeHidden();
+
+      // Nur ein kleines Stück: Die Kachel geht zurück.
+      await swipe('n1', -20);
+      await expect.poll(() => x('n1')).toBe(0);
+      await expect(del('n1')).toBeHidden();
+
+      // Auch sehr weites Schieben löscht nicht, die Leiste bleibt schmal und ganz zu sehen.
+      await swipe('n1', -150);
+      await expect.poll(() => x('n1')).toBe(-60);
+      await expect(del('n1')).toBeInViewport({ ratio: 1 });
+      const b = await del('n1').boundingBox(), li = await page.locator('#main li:has(> .item[data-id="n1"])').boundingBox();
+      expect(Math.round(b.width)).toBe(60);
+      expect(Math.abs(b.x + b.width - li.x - li.width)).toBeLessThan(1);
+      expect(Math.abs(b.height - li.height)).toBeLessThan(1);
+      await expect(card(page, 'n1')).toHaveCount(1);
+      await expect(page.locator('.toast', { hasText: 'gelöscht' })).toHaveCount(0);
+      await expect(page.locator('#selbar')).toHaveCount(0);
+      await expect(page.locator('#editor')).not.toHaveClass(/\bopen\b/);
+
+      // Ein Tipp auf die Kachel schließt die Leiste nur, auch auf der Nadel.
+      await page.waitForTimeout(450);
+      await card(page, 'n1').locator('.cpin').click({ force: true });
+      await expect.poll(() => x('n1')).toBe(0);
+      await expect(page.locator('#editor')).not.toHaveClass(/\bopen\b/);
+      await expect(card(page, 'n1').locator('.cpin')).toHaveAttribute('aria-pressed', 'false');
+
+      // Es ist immer nur eine offen. Zurückschieben geht auch.
+      await swipe('n1', -90);
+      await expect.poll(() => x('n1')).toBe(-60);
+      await swipe('m1', -90);
+      await expect.poll(() => x('m1')).toBe(-60);
+      await expect.poll(() => x('n1')).toBe(0);
+      await swipe('m1', 80);
+      await expect.poll(() => x('m1')).toBe(0);
+
+      // Löschen und Rückgängig
+      await swipe('n1', -90);
+      await expect.poll(() => x('n1')).toBe(-60);
+      await page.waitForTimeout(450);
+      await del('n1').click();
+      await expect(page.locator('.toast')).toContainText('Notiz gelöscht');
+      await expect(card(page, 'n1')).toHaveCount(0);
+      await expect(page.locator('#folders [data-trash] small')).toHaveText('1');
+      await page.locator('.toast').getByText('Rückgängig').click();
+      await expect(card(page, 'n1')).toBeVisible();
+      await expect.poll(() => x('n1')).toBe(0);
+    });
+  }
+
+  test('Kacheln schieben geht in allen Bereichen, aber nicht beim Auswählen und nicht im Papierkorb', async ({ page }) => {
+    const c = (id, kind, extra) => ({ id, kind, title: id, updatedAt: OLD, ...extra });
+    const AREAS = [
+      ['Zähler', 'c', 'counter', { date: '2026-09-01', mode: 'since', note: '' }],
+      ['Träume', 'd', 'dream', { date: '2026-09-01', text: '', symbols: [] }],
+      ['Verträge', 'k', 'contract', { cost: '10', interval: 'month', cat: 'phone', start: '2025-02-01', minTerm: 24, renewal: 'monthly', noticeN: 1, noticeU: 'months' }],
+    ];
+    await seed(page, AREAS.flatMap(([, p, kind, x]) => [c(p + '1', kind, x), c(p + '2', kind, x)]));
+    const f = await finger(page);
+    const swipe = async id => {
+      await page.waitForTimeout(450);
+      const p = await center(card(page, id));
+      await f.down(p);
+      await f.move({ x: p.x - 90, y: p.y }, 12);
+      await f.up();
+    };
+    for (const [name, p] of AREAS) {
+      await tab(page, name).click();
+      await swipe(p + '1');
+      await expect(page.locator(`[data-del="${p}1"]`)).toBeVisible();
+      await page.waitForTimeout(450);
+      await page.locator(`[data-del="${p}1"]`).click();
+      await expect(card(page, p + '1')).toHaveCount(0);
+      // Beim Auswählen bleibt die Kachel stehen.
+      await f.down(await center(card(page, p + '2')));
+      await expect(page.locator('#selbar')).toBeVisible();
+      await f.up();
+      await swipe(p + '2');
+      await expect(page.locator(`[data-del="${p}2"]`)).toBeHidden();
+      await expect(page.locator('#selbar [data-sa="del"]')).toBeVisible();
+      await page.locator('#selbar [data-sa="x"]').click();
+      await page.locator('#folders [data-trash]').click();
+      await expect(card(page, p + '1')).toBeVisible();
+      await swipe(p + '1');
+      await expect(page.locator('#main [data-del]')).toHaveCount(0);
+      await expect(card(page, p + '1')).toBeVisible();
+    }
+  });
+
+  test('Senkrecht scrollen schiebt keine Kachel, und Scrollen schließt die rote Leiste', async ({ page }) => {
+    await seed(page, many(40));
+    const f = await finger(page);
+    let p = await center(card(page, 'm6'));
+    await f.down(p);
+    await f.move({ x: p.x - 30, y: p.y - 250 }, 12);
+    await f.up();
+    await expect.poll(() => scrollY(page)).toBeGreaterThan(100);
+    await expect(page.locator('#main .sw')).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(450);
+    p = await center(card(page, 'm1'));
+    await f.down(p);
+    await f.move({ x: p.x - 90, y: p.y }, 12);
+    await f.up();
+    await expect(page.locator('#main .sw')).toHaveCount(1);
+    await page.waitForTimeout(450);
+    await page.evaluate(() => window.scrollTo(0, 200));
+    await expect(page.locator('#main .sw')).toHaveCount(0);
+    await expect(page.locator('#main .item')).toHaveCount(40);
+  });
+
   test('Zähler lassen sich genauso ziehen', async ({ page }) => {
     await seed(page, [
       folder('f5', 'Gesundheit', { sec: 'counters' }),

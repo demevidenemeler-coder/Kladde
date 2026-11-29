@@ -226,6 +226,9 @@ textarea.field.body{min-height:42vh;resize:none;font-family:var(--read);font-siz
 .counter[data-tone="mile"]{border-color:var(--red);border-width:1.5px}
 .counter[data-tone="mile"] .num b{color:var(--red)}
 .trash{display:grid;gap:0}
+.panel.tkeep{margin-top:24px}
+.tkeep .setrow:first-child{margin-top:0}
+.twin h3{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 .trow{padding:12px 0;border-top:1px solid var(--line)}
 .trow:first-child{border-top:0}
 .trow strong{display:block;font-size:16px;overflow-wrap:anywhere}
@@ -354,6 +357,10 @@ textarea.field.dtext{min-height:34vh;resize:none;font-family:var(--read);font-si
 /* Löschfläche nur beim Wischen */
 .swipe .under{visibility:hidden}
 .swipe.sw .under{visibility:visible}
+html[data-view="tiles"] .swipe,html[data-view="tiles"] .swipe .under{border-radius:18px}
+html[data-view="tiles"] .swipe .under button{width:60px}
+html[data-view="tiles"] .swipe .under span{display:none}
+html[data-view="tiles"] .swipe>.item{will-change:auto}
 .seg2 button{font-size:14.5px}
 .note-box{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--ink-weak);font-size:14px;line-height:1.45;color:var(--text)}
 
@@ -475,6 +482,8 @@ body.dragging{cursor:grabbing;-webkit-user-select:none;user-select:none}
 body.dragging #main .item.sel{opacity:.45}
 body.dragging .fchip[data-folder],body.dragging .fchip.add{border-color:var(--ink)}
 body.dragging .fchip[data-fedit]{opacity:.35}
+/* Beim Ziehen kein Ziel: Ohne ihn endet die Zeile wie bisher bei Ordnern und Archiv. */
+body.dragging .fchip[data-trash]{display:none}
 body.dragging .fchip.over{background:var(--ink-weak);color:var(--text);outline:3px solid var(--ink);outline-offset:-2px}
 body.dragging .fchip.over small{color:var(--muted)}
 body.dragging .fchip.over svg{color:var(--ink)}
@@ -528,6 +537,11 @@ html[data-view="tiles"] .item .due{order:2}
 /* Liste: rechts einen Streifen freihalten. Kacheln: Nur die unterste Zeile macht Platz. */
 html[data-view="list"] .haspin{padding-right:48px;min-height:60px}
 html[data-view="tiles"] .haspin .date,html[data-view="tiles"] .counter.haspin .num span{padding-right:30px}
+/* Papierkorb */
+.cback{color:var(--ink)}
+.cback svg{opacity:1}
+html[data-view="tiles"] .hasback{padding-bottom:46px}
+body.selmode .cback{visibility:hidden}
 /* Beim Auswählen wird nicht angepinnt. Angepinnte bleiben erkennbar. */
 body.selmode .cpin{pointer-events:none}
 body.selmode .cpin[aria-pressed="false"]{visibility:hidden}
@@ -597,7 +611,7 @@ mark{background:#FFE066;color:#161A26;border-radius:3px;padding:0 1px;margin:0 -
 
 <script>
 (function(){
-const VERSION='25';
+const VERSION='27';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -638,7 +652,7 @@ applySettings();
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applySettings)}catch(e){}
 
 /* ---------- Daten ---------- */
-let items={}, tab='notes', q='', tagFilter=null, colorFilter=null, folderFilter=null, archSec=null, draft=null, orig='', isNew=false;
+let items={}, tab='notes', q='', tagFilter=null, colorFilter=null, folderFilter=null, archSec=null, trashSec=null, draft=null, orig='', isNew=false;
 /* Hauptspeicher: IndexedDB. Spiegel in localStorage (solange klein genug) als Rückfall. */
 let ready=false, savedAt=0, idbBroken=false, writeChain=Promise.resolve();
 const MIRROR_MAX=3500000;
@@ -936,9 +950,11 @@ const live=()=>Object.values(items).filter(i=>!i.deletedAt&&!isMeta(i));
 const ofKind=k=>live().filter(i=>i.kind===k&&!i.archived);
 const allOfKind=k=>live().filter(i=>i.kind===k);
 const inArch=()=>!!archSec&&archSec===tab&&!searching();
+/* Jeder Bereich hat seinen eigenen Papierkorb. Die Karten sehen darin aus wie sonst, lassen sich aber nicht öffnen, abhaken oder ziehen. */
+const inTrash=()=>!!trashSec&&trashSec===tab&&!searching();
 /* Was der Bereich gerade zeigen soll: beim Suchen alles, sonst entweder das Archiv oder der Rest */
-const viewKind=k=>searching()?allOfKind(k):inArch()?allOfKind(k).filter(i=>i.archived):ofKind(k);
-const trashed=()=>Object.values(items).filter(i=>i.deletedAt&&!isMeta(i)).sort((a,b)=>b.deletedAt-a.deletedAt);
+const viewKind=k=>searching()?allOfKind(k):inTrash()?trashed(k):inArch()?allOfKind(k).filter(i=>i.archived):ofKind(k);
+const trashed=k=>Object.values(items).filter(i=>i.deletedAt&&i.kind===k).sort((a,b)=>b.deletedAt-a.deletedAt);
 const hay=i=>[i.title,i.body,i.note,i.text,i.provider,i.number,(i.tags||[]).join(' '),(i.symbols||[]).join(' '),(i.checklist||[]).map(x=>x.text).join(' ')].join(' ').toLowerCase();
 /* Suche: Alle Wörter müssen vorkommen, die Reihenfolge ist egal. Dazu kommen die Filter aus „Suche eingrenzen“. */
 const SF0={sec:'',folder:'',color:'',from:'',to:''};
@@ -1054,7 +1070,7 @@ function drawNav(){
   const nav=$('#nav');nav.style.setProperty('--n',tabs.length);
   nav.innerHTML=tabs.map(t=>`<button class="tab" role="tab" data-tab="${t.id}" aria-selected="${t.id===tab}" aria-label="${t.title}">${svg(t.icon)}<span>${t.id==='settings'&&tabs.length>4?'Optionen':t.title}</span></button>`).join('');
 }
-function go(t){exitSel();tab=t;q='';sf={...SF0};archSec=null;folderFilter=null;colorFilter=null;tagFilter=null;$('#q').value='';try{localStorage.setItem(LST,tab)}catch(e){}render();window.scrollTo(0,0)}
+function go(t){exitSel();tab=t;q='';sf={...SF0};archSec=null;trashSec=null;folderFilter=null;colorFilter=null;tagFilter=null;$('#q').value='';try{localStorage.setItem(LST,tab)}catch(e){}render();window.scrollTo(0,0)}
 $('#nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)};
 
 /* ---------- Rendern ---------- */
@@ -1066,13 +1082,14 @@ function render(){
   drawNav();
   const sec=secById(tab);
   if(archSec&&(archSec!==tab||!sec||!allOfKind(sec.kind).some(i=>i.archived)))archSec=null;
+  if(trashSec&&(trashSec!==tab||!sec))trashSec=null;
   $('#h1').textContent=sec?sec.title:'Einstellungen';
   if(sec){
     const k=searching()?live().filter(i=>{const x=secOfKind(i.kind);return x&&S.sections[x.id]!==false&&hit(i)}).length:viewKind(sec.kind).length;
-    $('#sub').textContent=searching()?k+' Treffer insgesamt':inArch()?k+' im Archiv':k+' '+(k===1?sec.one:sec.many);
+    $('#sub').textContent=searching()?k+' Treffer insgesamt':inTrash()?k+' im Papierkorb':inArch()?k+' im Archiv':k+' '+(k===1?sec.one:sec.many);
   }
   else $('#sub').textContent='Tippe auf eine Gruppe, um sie zu öffnen';
-  $('#tools').hidden=!sec;$('#fab').hidden=!sec||inArch();
+  $('#tools').hidden=!sec;$('#fab').hidden=!sec||inArch()||inTrash();
   if(sec){$('#fabl').textContent=sec.fab;$('#q').placeholder='Überall suchen'}
   drawVT();
   drawSort();
@@ -1080,7 +1097,7 @@ function render(){
   drawFolders();
   drawFilters();
   let top='';
-  if(sec&&!searching()&&!inArch()){
+  if(sec&&!searching()&&!inArch()&&!inTrash()){
     const tl=S.showToday?todayList():[];
     if(tl.length)top+=`<div class="today"><h2>Heute und die nächsten Tage</h2>${tl.map(x=>`<button data-id="${esc(x.id)}"><span>${esc(x.t||'Ohne Namen')}</span><span class="${x.hot?'hot':''}">${esc(x.l)}</span></button>`).join('')}</div>`;
     const lb=lastBackup(),total=live().length,bd=+S.backupDays;
@@ -1088,9 +1105,12 @@ function render(){
   }
   $('#top').innerHTML=top;
   openSwipe=null;
-  if(sec&&!searching()&&!inArch()&&!activeFolder()&&!ofKind(sec.kind).length&&allOfKind(sec.kind).length)
+  if(inTrash()&&!viewKind(sec.kind).length)
+    $('#main').innerHTML=`<div class="empty"><strong>Der Papierkorb ist leer</strong><p>Hier findest du gelöschte ${sec.many} wieder.</p></div>`;
+  else if(sec&&!searching()&&!inArch()&&!inTrash()&&!activeFolder()&&!ofKind(sec.kind).length&&allOfKind(sec.kind).length)
     $('#main').innerHTML='<div class="empty"><strong>Alles ist im Archiv</strong><p>Tippe oben in der Ordnerzeile auf „Archiv“, um es zu öffnen.</p></div>';
   else({notes:renderNotes,counters:renderCounters,dreams:renderDreams,contracts:renderContracts,settings:renderSettings})[tab]();
+  if(inTrash())trashEnd(sec);
   if(sec&&searching()){if(!sf.sec)renderOthers();markHits()}
   markSel();
   syncBack();
@@ -1273,15 +1293,16 @@ function drawFolders(){
   if(folderFilter&&!(isFolder(items[folderFilter])&&items[folderFilter].sec===tab))folderFilter=null;
   if(!sec||searching()){w.hidden=true;return}
   w.hidden=false;
-  const list=foldersOf(sec.id),pool=ofKind(sec.kind),arch=allOfKind(sec.kind).filter(i=>i.archived).length;
-  w.innerHTML=`<button class="fchip" data-folder="" aria-pressed="${!folderFilter&&!inArch()}"><span>Alle ${sec.many}</span></button>`
+  const list=foldersOf(sec.id),pool=ofKind(sec.kind),arch=allOfKind(sec.kind).filter(i=>i.archived).length,bin=trashed(sec.kind).length;
+  w.innerHTML=`<button class="fchip" data-folder="" aria-pressed="${!folderFilter&&!inArch()&&!inTrash()}"><span>Alle ${sec.many}</span></button>`
     +list.map(f=>{
       const on=f.id===folderFilter,n=pool.filter(i=>i.folderId===f.id).length;
       return `<button class="fchip" data-folder="${esc(f.id)}"${folderVar(f)} aria-pressed="${on}" aria-label="Ordner ${esc(f.name)}, ${n} ${n===1?sec.one:sec.many}">${FOLDER}<span>${esc(f.name)}</span><small>${n}</small></button>`
         +(on?`<button class="fchip icon" data-fedit="${esc(f.id)}" aria-label="Ordner ${esc(f.name)} bearbeiten">${DOTS}</button>`:'');
     }).join('')
     +`<button class="fchip add${list.length?' icon':''}" data-fnew aria-label="Neuer Ordner">${PLUS}${list.length?'':'<span>Ordner</span>'}</button>`
-    +(arch?`<button class="fchip" data-arch aria-pressed="${inArch()}" aria-label="Archiv, ${SEL_PLURAL(arch)}">${ARCH}<span>Archiv</span><small>${arch}</small></button>`:'');
+    +(arch?`<button class="fchip" data-arch aria-pressed="${inArch()}" aria-label="Archiv, ${SEL_PLURAL(arch)}">${ARCH}<span>Archiv</span><small>${arch}</small></button>`:'')
+    +`<button class="fchip" data-trash aria-pressed="${inTrash()}" aria-label="Papierkorb, ${bin?SEL_PLURAL(bin):'leer'}">${TRASH}<span>Papierkorb</span>${bin?`<small>${bin}</small>`:''}</button>`;
 }
 
 /* Gewählten Ordner in der Zeile sichtbar machen */
@@ -1410,12 +1431,13 @@ $('#folders').onclick=async e=>{
   if(ed){editFolder(ed.dataset.fedit);return}
   if(e.target.closest('[data-fnew]')){
     const sec=tab,f=await newFolder(sec);
-    if(f){if(tab===sec){sel=null;archSec=null;folderFilter=f.id}render();showChip()}
+    if(f){if(tab===sec){sel=null;archSec=null;trashSec=null;folderFilter=f.id}render();showChip()}
     return;
   }
-  if(e.target.closest('[data-arch]')){sel=null;folderFilter=null;colorFilter=null;tagFilter=null;archSec=tab;render();showChip();return}
+  if(e.target.closest('[data-arch]')){sel=null;folderFilter=null;colorFilter=null;tagFilter=null;trashSec=null;archSec=tab;render();showChip();return}
+  if(e.target.closest('[data-trash]')){sel=null;folderFilter=null;colorFilter=null;tagFilter=null;archSec=null;trashSec=tab;render();showChip();return}
   const b=e.target.closest('[data-folder]');
-  if(b){sel=null;archSec=null;folderFilter=b.dataset.folder||null;render();showChip()}
+  if(b){sel=null;archSec=null;trashSec=null;folderFilter=b.dataset.folder||null;render();showChip()}
 };
 $('#folders').addEventListener('pointerdown',e=>{
   flpFired=false;stopFlp();
@@ -1459,7 +1481,7 @@ $('#colors').onclick=e=>{
   if(c){if(!c.dataset.cf){colorFilter=null;tagFilter=null}else colorFilter=colorFilter===c.dataset.cf?null:c.dataset.cf;render()}
   else if(t){tagFilter=same(tagFilter,t.dataset.tag)?null:t.dataset.tag;render()}
 };
-function wrap(it,inner){if(S.view!=='list')return `<li>${inner}</li>`;return `<li class="swipe"><div class="under"><button data-del="${esc(it.id)}" tabindex="-1" aria-label="${KIND_ONE[it.kind]} löschen">${TRASH}Löschen</button></div>${inner}</li>`}
+function wrap(it,inner){if(it.deletedAt)return `<li>${inner}</li>`;return `<li class="swipe"><div class="under"><button data-del="${esc(it.id)}" tabindex="-1" aria-label="${KIND_ONE[it.kind]} löschen">${TRASH}<span>Löschen</span></button></div>${inner}</li>`}
 function noHits(){
   if(activeFolder()&&!colorFilter&&!tagFilter)return `<div class="empty"><strong>Dieser Ordner ist leer</strong><p>Halte einen Eintrag gedrückt und tippe unten auf „Ordner“, um ihn hierher zu verschieben. Neue Einträge landen gleich in diesem Ordner.</p></div>`;
   return `<div class="empty"><strong>Keine Treffer</strong><p>${sfOn()?'Probier einen anderen Suchbegriff oder entferne oben einen Filter.':'Probier einen anderen Suchbegriff oder tippe auf „Alle“.'}</p></div>`;
@@ -1472,6 +1494,10 @@ function emptyMsg(sec,any,text){
 
 /* Nadel unten rechts auf Notizen und Zählern */
 const pinBtn=i=>`<button class="cpin" data-pin="${esc(i.id)}" aria-pressed="${!!i.pinned}" aria-label="Oben anpinnen" title="${i.pinned?'Nicht mehr anpinnen':'Oben anpinnen'}">${SEL_PIN}</button>`;
+/* Im Papierkorb steht an derselben Stelle der Knopf zum Wiederherstellen, dort auch bei Träumen und Verträgen */
+const BACK_I=svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',2.4);
+const backBtn=i=>i.deletedAt?`<button class="cpin cback" data-restore="${esc(i.id)}" aria-label="Wiederherstellen" title="Wiederherstellen">${BACK_I}</button>`:'';
+const cornerBtn=i=>backBtn(i)||pinBtn(i);
 function togglePin(id){
   const i=items[id];if(!i||i.deletedAt)return;
   const on=!i.pinned,put=v=>{if(items[id]){setPin(items[id],v);save();render()}};
@@ -1489,11 +1515,11 @@ function noteCard(n){
   const cl=[...pts.filter(x=>!x.done),...pts.filter(x=>x.done)].sort((a,b)=>found(b)-found(a));
   const done=cl.filter(x=>x.done).length;
   const wc=wordCount(body);
-  return `<div class="item haspin" data-id="${esc(n.id)}"${colorAttr(n.color)} role="button" tabindex="0"><div class="row"><h3>${esc(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short'})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
+  return `<div class="item haspin" data-id="${esc(n.id)}"${colorAttr(n.color)} role="button" tabindex="0"><div class="row"><h3>${n.deletedAt&&n.pinned?PIN:''}${esc(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short'})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
     ${dueLine(n)}
     ${prev?`<p class="preview">${esc(searchPrev(prev))}</p>`:''}
     ${cl.length?`<div class="cl"><div class="prog">${done} von ${cl.length} erledigt</div>${cl.slice(0,5).map(x=>`<button class="cli" role="checkbox" aria-checked="${!!x.done}" data-note="${esc(n.id)}" data-check="${esc(x.id)}"><span class="ck">${TICK}</span><span class="t">${esc(x.text)}</span></button>`).join('')}${cl.length>5?`<div class="more">+ ${cl.length-5} weitere</div>`:''}</div>`:''}
-    ${(n.tags||[]).length?`<div class="tags">${n.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:''}${folderTag(n)}${pinBtn(n)}</div>`;
+    ${(n.tags||[]).length?`<div class="tags">${n.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:''}${folderTag(n)}${cornerBtn(n)}</div>`;
 }
 function renderNotes(){
   let l=inFolder(viewKind('note')).filter(hit);
@@ -1508,14 +1534,14 @@ function renderNotes(){
 /* Zähler */
 function counterCard(c,pv){
   const r=calc(c);
-  return `<div class="item counter${pv?'':' haspin'}" data-id="${esc(c.id)}" data-tone="${r.tone}"${colorAttr(c.color)} role="button" tabindex="0"><div class="info"><h3>${pv&&c.pinned?PIN:''}${esc(c.title||'Ohne Namen')}</h3>
+  return `<div class="item counter${pv?'':' haspin'}" data-id="${esc(c.id)}" data-tone="${r.tone}"${colorAttr(c.color)} role="button" tabindex="0"><div class="info"><h3>${(pv||c.deletedAt)&&c.pinned?PIN:''}${esc(c.title||'Ohne Namen')}</h3>
     <div class="when">${esc(r.when)}</div>${r.extra?`<div class="extra">${esc(r.extra)}</div>`:''}
     ${r.best?`<div class="extra">${esc(r.best)}</div>`:''}
     ${r.next?`<div class="extra">${esc(r.next)}</div>`:''}
     ${r.goal?`<div class="goal"><div class="gbar"><i style="width:${r.goal.pct}%"></i></div>${r.goal.left>0?`Ziel: ${r.num} von ${r.goal.n} ${r.goal.n===1?'Tag':'Tagen'}`:`Ziel geschafft: ${r.goal.n} ${T(r.goal.n)}`}</div>`:''}
     ${r.badge?`<span class="badge">${esc(r.badge)}</span>`:''}
     ${c.note?`<p class="preview">${esc(c.note)}</p>`:''}${folderTag(c)}</div>
-    <div class="num"><b>${r.num}</b><span>${esc(r.unit)}</span></div>${pv?'':pinBtn(c)}</div>`;
+    <div class="num"><b>${r.num}</b><span>${esc(r.unit)}</span></div>${pv?'':cornerBtn(c)}</div>`;
 }
 function manList(l,card){
   ensurePos(l[0].kind);
@@ -1543,11 +1569,11 @@ function dreamCard(d){
   const head=title||text.split('\n')[0].slice(0,80)||'Traum';
   const prev=title?text:text.split('\n').slice(1).join('\n').trim()||(text.length>80?text.slice(80):'');
   const meta=[m&&m[0]!=='neutral'?`<span class="pill m" style="--c:${moodVar(m)}">${m[1]}</span>`:'',d.lucid?'<span class="pill">Klartraum</span>':'',d.recurring?'<span class="pill">Wiederkehrend</span>':''].join('');
-  return `<div class="item dream" data-id="${esc(d.id)}"${m&&m[2]?colorAttr(m[2]):''} role="button" tabindex="0">
+  return `<div class="item dream${d.deletedAt?' haspin hasback':''}" data-id="${esc(d.id)}"${m&&m[2]?colorAttr(m[2]):''} role="button" tabindex="0">
     <div class="dday"><b>${p.d}</b><span>${WD[new Date(U(p)).getUTCDay()]}</span>${isMan('dreams')?`<span>${new Date(U(p)).toLocaleDateString('de-DE',{month:'short',year:'numeric',timeZone:'UTC'})}</span>`:''}</div>
     <div class="dinfo"><h3>${esc(head)}</h3>${prev?`<p class="preview">${esc(searchPrev(prev))}</p>`:''}
     ${meta?`<div class="dmeta">${meta}</div>`:''}
-    ${(d.symbols||[]).length?`<div class="tags">${d.symbols.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</div>`:''}${folderTag(d)}</div></div>`;
+    ${(d.symbols||[]).length?`<div class="tags">${d.symbols.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</div>`:''}${folderTag(d)}</div>${backBtn(d)}</div>`;
 }
 const byNight=(a,b)=>(b.date||'').localeCompare(a.date||'')||((b.updatedAt||0)-(a.updatedAt||0));
 function renderDreams(){
@@ -1557,7 +1583,7 @@ function renderDreams(){
   if(tagFilter)l=l.filter(d=>(d.symbols||[]).some(s=>same(s,tagFilter)));
   l.sort(byNight);
   let h='';
-  if(allD.length>=3&&!searching()&&!inArch()&&!colorFilter&&!tagFilter&&!activeFolder()){
+  if(allD.length>=3&&!searching()&&!inArch()&&!inTrash()&&!colorFilter&&!tagFilter&&!activeFolder()){
     const ym=today().slice(0,7),month=allD.filter(d=>(d.date||'').startsWith(ym)).length,lucid=allD.filter(d=>d.lucid).length;
     const top=symbolCounts().filter(s=>s.n>1).slice(0,8);
     h+=`<div class="stats"><div class="nums"><div><b>${month}</b><span>diesen Monat</span></div><div><b>${allD.length}</b><span>insgesamt</span></div><div><b>${lucid}</b><span>Klarträume</span></div></div>
@@ -1581,10 +1607,10 @@ function renderDreams(){
 function contractCard(c,info){
   const r=info||contractInfo(c),cat=catOf(c.cat),iv=IV[c.interval]||IV.month;
   const who=[c.provider,cat[1]].filter(Boolean).join(' · ');
-  return `<div class="item contract" data-id="${esc(c.id)}" data-tone="${r.tone}"${cat[2]?colorAttr(cat[2]):''} role="button" tabindex="0">
+  return `<div class="item contract${c.deletedAt?' haspin hasback':''}" data-id="${esc(c.id)}" data-tone="${r.tone}"${cat[2]?colorAttr(cat[2]):''} role="button" tabindex="0">
     <div class="info"><h3>${esc(c.title||'Ohne Namen')}</h3>${who?`<div class="when">${esc(who)}</div>`:''}
       <div class="kline">${esc(r.label)}</div>${r.sub?`<div class="extra">${esc(r.sub)}</div>`:''}${folderTag(c)}</div>
-    ${+c.cost?`<div class="num money"><b>${money(c.cost)}</b><span>${iv[1]}</span></div>`:''}</div>`;
+    ${+c.cost?`<div class="num money"><b>${money(c.cost)}</b><span>${iv[1]}</span></div>`:''}${backBtn(c)}</div>`;
 }
 function contractGroups(l){
   const rows=l.map(c=>[c,contractInfo(c)]).sort((a,b)=>a[1].rank-b[1].rank||((a[1].k??1e9)-(b[1].k??1e9))||(a[0].title||'').localeCompare(b[0].title||'','de'));
@@ -1600,7 +1626,7 @@ function renderContracts(){
   const act=allC.map(c=>[c,contractInfo(c)]).filter(x=>x[1].active);
   const perM=act.reduce((s,[c])=>s+monthly(c),0);
   let h='';
-  if(!searching()&&!inArch()&&!colorFilter&&!activeFolder()){
+  if(!searching()&&!inArch()&&!inTrash()&&!colorFilter&&!activeFolder()){
     const byCat=CATS.map(k=>({k,v:act.filter(([c])=>(c.cat||'other')===k[0]).reduce((s,[c])=>s+monthly(c),0)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
     const max=byCat.length?byCat[0].v:1;
     h+=`<div class="sumcard"><div class="sumrow"><div><span>Pro Monat</span><b>${money(perM)}</b></div><div><span>Pro Jahr</span><b>${money(perM*12)}</b></div></div>
@@ -1612,8 +1638,57 @@ function renderContracts(){
   $('#main').innerHTML=h+contractGroups(l).map(g=>grp(...g)).join('');
 }
 
+/* ---------- Papierkorb ---------- */
+/* Unter den Karten: Papierkorb leeren und wie lange Gelöschtes bleibt */
+function trashEnd(sec){
+  const tr=trashed(sec.kind),m=$('#main');
+  m.insertAdjacentHTML('beforeend',`<div class="panel tkeep">${tr.length?'<p>Tippe auf eine Karte, um sie wiederherzustellen oder endgültig zu löschen.</p>':''}
+    <div class="setrow"><b>Gelöschtes aufheben für</b><small>Gilt für alle Bereiche</small>${seg('trashDays',[[7,'7 Tage'],[30,'30 Tage'],[90,'90 Tage']],+S.trashDays||30)}</div>
+    ${tr.length?'<button class="btn danger" id="empty">Papierkorb leeren</button>':''}</div>`);
+  bindSet(m);
+  const em=$('#empty');
+  if(em)em.onclick=async()=>{if(await ask('Papierkorb leeren?',`${tr.length} ${tr.length===1?sec.one+' wird':sec.many+' werden'} endgültig gelöscht. Die Papierkörbe der anderen Bereiche bleiben, wie sie sind.`,'Leeren',true))purge(tr.map(i=>i.id))};
+}
+/* Endgültig weg kommt nur, was beim Bestätigen noch im Papierkorb liegt */
+function purge(ids){sel=null;ids.forEach(id=>{if(items[id]&&items[id].deletedAt)delete items[id]});save();render()}
+async function askPurge(ids){
+  if(ids.length&&await ask('Endgültig löschen?',(ids.length===1?'':SEL_PLURAL(ids.length)+' werden gelöscht. ')+'Das kann nicht rückgängig gemacht werden.','Löschen',true))purge(ids);
+}
+function restore(ids){
+  const old=ids.filter(id=>items[id]&&items[id].deletedAt).map(id=>[id,items[id].deletedAt]),n=old.length;
+  sel=null;
+  if(!n){render();return}
+  const put=del=>{const now=Date.now();old.forEach(([id,at])=>{const i=items[id];if(!i)return;if(del)i.deletedAt=at;else delete i.deletedAt;i.updatedAt=now});save();render()};
+  put(false);
+  const arch=old.filter(([id])=>items[id].archived).length;
+  toast(n===1?'Wiederhergestellt'+(arch?', liegt im Archiv':''):SEL_PLURAL(n)+' wiederhergestellt'+(arch?', '+arch+' davon im Archiv':''),'Rückgängig',()=>put(true));
+}
+/* Eine Karte im Papierkorb öffnet sich nicht zum Bearbeiten, sondern fragt, was mit ihr passieren soll */
+function trashWin(id){
+  const i=items[id],left=Math.max(0,(+S.trashDays||30)-daysSince(i.deletedAt)),d=document.createElement('div');d.className='dlg';
+  d.innerHTML=`<div class="box twin" role="dialog" aria-modal="true" aria-label="Im Papierkorb"><h3>${esc(itemTitle(i))}</h3><p>Wird ${left<=1?'morgen':'in '+left+' Tagen'} endgültig entfernt.</p>
+    <button class="btn primary" data-tback>${BACK_I}Wiederherstellen</button>
+    <button class="btn danger" data-tdel>Endgültig löschen</button>
+    <div class="acts" style="grid-template-columns:1fr"><button class="no">Abbrechen</button></div></div>`;
+  document.body.appendChild(d);
+  d.onclick=e=>{
+    if(e.target===d||e.target.closest('.no'))d.remove();
+    else if(e.target.closest('[data-tback]')){d.remove();restore([id])}
+    else if(e.target.closest('[data-tdel]')){d.remove();askPurge([id])}
+  };
+  d.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();d.remove()}};
+  d.querySelector('.no').focus();
+}
+
 /* ---------- Einstellungen ---------- */
 function seg(key,opts,cur){return `<div class="seg2" role="group">${opts.map(([v,l])=>`<button data-set="${key}" data-val="${v}" aria-pressed="${String(cur)===String(v)}">${l}</button>`).join('')}</div>`}
+function bindSet(m){
+  m.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.set,v=b.dataset.val;
+    S[k]=(k==='theme'||k==='fontSize'||k==='backupVia'||k==='view'||v==='all')?v:+v;
+    saveSettings();applySettings();render();
+  });
+}
 /* Alle Gruppen stehen immer in der Seite, zugeklappte sind nur ausgeblendet. Offene bleiben offen, bis die App neu startet. */
 const setOpen=new Set();
 function setGroup(id,title,info,html,warn){
@@ -1621,7 +1696,7 @@ function setGroup(id,title,info,html,warn){
   return`<div class="panel"${id==='privacy'?' id="privacy"':''}><h2 class="gh"><button type="button" data-grp="${id}" aria-expanded="${on}" aria-controls="g-${id}"><span><strong>${title}</strong><small${warn?' class="warn"':''}>${info}</small></span>${svg('<path d="M6 9l6 6 6-6"/>',2.2)}</button></h2><div class="gbody" id="g-${id}"${on?'':' hidden'}>${html}</div></div>`;
 }
 function renderSettings(){
-  const lb=lastBackup(),tr=trashed(),td=+S.trashDays||30;
+  const lb=lastBackup();
   const counts=SECTIONS.map(s=>`<div class="stat"><span>${s.title}</span><span>${allOfKind(s.kind).length}</span></div>`).join('');
   const late=!lb||daysSince(lb)>=(+S.backupDays||14);
   const ago=!lb?'Noch keine Sicherungsdatei':'Letzte Sicherungsdatei '+(daysSince(lb)===0?'heute':'vor '+daysSince(lb)+(daysSince(lb)===1?' Tag':' Tagen'));
@@ -1647,10 +1722,6 @@ function renderSettings(){
     <p>Die App legt jeden Tag beim ersten Öffnen selbst eine Kopie an und hebt die letzten 7 auf – ohne dass du etwas tun musst. Damit holst du versehentlich Gelöschtes oder einen älteren Stand zurück.</p>
     <p class="warn">Diese Kopien liegen auf dem Handy. Bei Verlust oder Defekt des Handys hilft nur die Sicherungsdatei.</p>
     <div id="snaps" style="margin-top:8px"><p>Wird geladen …</p></div>`,late)}
-  ${setGroup('trash','Papierkorb',tr.length?tr.length+(tr.length===1?' Eintrag':' Einträge'):'Leer',`
-    <div class="setrow"><b>Gelöschtes aufheben für</b>${seg('trashDays',[[7,'7 Tage'],[30,'30 Tage'],[90,'90 Tage']],td)}</div>
-    ${tr.length?`<div class="trash" style="margin-top:12px">${tr.map(i=>{const left=Math.max(0,td-daysSince(i.deletedAt));return`<div class="trow"><strong>${esc(itemTitle(i))}</strong><small>${KIND_ONE[i.kind]}, wird ${left<=1?'morgen':'in '+left+' Tagen'} endgültig entfernt</small><div class="tacts"><button class="r" data-restore="${esc(i.id)}">Wiederherstellen</button><button class="d" data-purge="${esc(i.id)}">Endgültig löschen</button></div></div>`}).join('')}</div>
-    <button class="btn danger" id="empty">Papierkorb leeren</button>`:'<p style="margin-top:12px">Der Papierkorb ist leer.</p>'}`)}
   ${setGroup('privacy','Datenschutz','Netzsperre und wo deine Daten liegen',`
     <div class="stat"><span>Netzsperre</span><span id="pnet">wird geprüft …</span></div>
     <div class="stat"><span>Vor Auto-Aufräumen geschützt</span><span id="ppers">…</span></div>
@@ -1667,11 +1738,7 @@ function renderSettings(){
     if(on)setOpen.add(id);else setOpen.delete(id);
     b.setAttribute('aria-expanded',on);$('#g-'+id).hidden=!on;
   });
-  m.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{
-    const k=b.dataset.set,v=b.dataset.val;
-    S[k]=(k==='theme'||k==='fontSize'||k==='backupVia'||k==='view'||v==='all')?v:+v;
-    saveSettings();applySettings();render();
-  });
+  bindSet(m);
   m.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>{
     const id=b.dataset.sec,on=S.sections[id]!==false;
     if(on&&enabled().length===1){toast('Mindestens ein Bereich muss an bleiben');return}
@@ -1686,9 +1753,6 @@ function renderSettings(){
   netRun();
   try{navigator.storage.persisted().then(v=>{const e=$('#ppers');if(e){e.textContent=v?'ja':'nein';e.className=v?'ok':'warn'}})}catch(_){const e=$('#ppers');if(e)e.textContent='unbekannt'}
   $('#bload').onclick=()=>$('#file').click();
-  m.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>{const it=items[b.dataset.restore];delete it.deletedAt;touch(it);render();toast('Wiederhergestellt')});
-  m.querySelectorAll('[data-purge]').forEach(b=>b.onclick=async()=>{if(await ask('Endgültig löschen?','Das kann nicht rückgängig gemacht werden.','Löschen',true)){delete items[b.dataset.purge];save();render()}});
-  const em=$('#empty');if(em)em.onclick=async()=>{if(await ask('Papierkorb leeren?',`${tr.length} Einträge werden endgültig gelöscht.`,'Leeren',true)){tr.forEach(i=>delete items[i.id]);save();render()}};
 }
 
 /* ---------- Datenschutz: Netzsperre prüfen ---------- */
@@ -2039,7 +2103,7 @@ function finishEdit(){
    und beim Gedrückthalten erst nach dem Loslassen. */
 let depth=null,goT=0,syncT=0,held=false;
 const stateDepth=()=>{const st=history.state;return st&&+st.kladde||0};
-const layerCount=()=>document.querySelectorAll('.dlg').length+(draft?1:0)+(sel?1:0)+(q?1:0)+(sfOn()?1:0)+(folderFilter||archSec?1:0);
+const layerCount=()=>document.querySelectorAll('.dlg').length+(draft?1:0)+(sel?1:0)+(q?1:0)+(sfOn()?1:0)+(folderFilter||archSec||trashSec?1:0);
 function closeTop(){
   const ds=document.querySelectorAll('.dlg'),d=ds[ds.length-1];
   if(d){const b=d.querySelector('.no');if(b)b.click();else d.remove()}
@@ -2047,7 +2111,7 @@ function closeTop(){
   else if(sel){endDrag(false);exitSel()}
   else if(q){q='';$('#q').value='';$('#q').blur();render()}
   else if(sfOn()){sf={...SF0};render()}
-  else if(folderFilter||archSec){folderFilter=null;archSec=null;render()}
+  else if(folderFilter||archSec||trashSec){folderFilter=null;archSec=null;trashSec=null;render()}
 }
 function syncBack(){clearTimeout(syncT);syncT=setTimeout(runSync,0)}
 function runSync(){
@@ -2674,7 +2738,7 @@ function kpv(){
 
 /* ---------- Events ---------- */
 $('#q').oninput=e=>{q=e.target.value.trim();render()};
-function openById(id){if(items[id]&&!items[id].deletedAt)openEditor(items[id],false)}
+function openById(id){if(items[id]&&items[id].deletedAt&&inTrash()){trashWin(id);return}if(items[id]&&!items[id].deletedAt)openEditor(items[id],false)}
 $('#top').onclick=e=>{
   if(e.target.closest('[data-backup]')){doExport();return}
   const b=e.target.closest('[data-id]');if(b)openById(b.dataset.id);
@@ -2690,6 +2754,11 @@ $('#main').onclick=e=>{
   const xm=e.target.closest('[data-xtab]');if(xm){tab=xm.dataset.xtab;folderFilter=null;colorFilter=null;tagFilter=null;try{localStorage.setItem(LST,tab)}catch(_){}render();window.scrollTo(0,0);return}
   const sf=e.target.closest('[data-symf]');
   if(sf){tagFilter=sf.dataset.symf;render();return}
+  if(inTrash()){
+    const r=e.target.closest('[data-restore]'),b=e.target.closest('.item[data-id]');
+    if(r)restore([r.dataset.restore]);else if(b)openById(b.dataset.id);
+    return;
+  }
   const p=e.target.closest('[data-pin]');
   if(p){togglePin(p.dataset.pin);return}
   const c=e.target.closest('[data-check]');
@@ -2714,9 +2783,10 @@ function drawSelBar(){
   all.innerHTML=SEL_ALL+`<span>${sel.size===visIds().length?'Alle abwählen':'Alle auswählen'}</span>`;
   if(!selBar){
     selBar=document.createElement('div');selBar.id='selbar';
-    selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}<span class="cnt" aria-live="polite"></span></button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="fol">${FOLDER}Ordner</button><button data-sa="arch">${ARCH}<span></span></button><button data-sa="del" class="del">${TRASH}Löschen</button></div>`;
+    selBar.innerHTML=`<div class="in"><button data-sa="x" aria-label="Auswahl beenden">${SEL_X}<span class="cnt" aria-live="polite"></span></button><button data-sa="back">${BACK_I}Wiederherstellen</button><button data-sa="col">${SEL_PAL}Farbe</button><button data-sa="fol">${FOLDER}Ordner</button><button data-sa="arch">${ARCH}<span></span></button><button data-sa="del" class="del">${TRASH}Löschen</button></div>`;
     selBar.onclick=e=>{const b=e.target.closest('[data-sa]');if(!b)return;const a=b.dataset.sa;
       if(a==='x')exitSel();
+      else if(a==='back')restore([...sel]);
       else if(a==='col')colorSel();
       else if(a==='fol')folderSel();
       else if(a==='arch')archive([...sel],!allArchived());
@@ -2724,7 +2794,8 @@ function drawSelBar(){
     document.body.appendChild(selBar);
   }
   {const c=selBar.querySelector('.cnt');c.textContent=sel.size;c.setAttribute('aria-label',sel.size+' ausgewählt')}
-  selBar.querySelector('[data-sa="col"]').hidden=!canColor();
+  const bin=inTrash(),show=(k,on)=>{selBar.querySelector(`[data-sa="${k}"]`).hidden=!on};
+  show('back',bin);show('fol',!bin);show('arch',!bin);show('col',!bin&&canColor());
   const ab=selBar.querySelector('[data-sa="arch"]');
   ab.querySelector('span').textContent=allArchived()?'Holen':'Archiv';
   ab.setAttribute('aria-label',allArchived()?'Aus dem Archiv zurückholen':'Ins Archiv verschieben');
@@ -2755,6 +2826,7 @@ function enterSel(id){sel=new Set([id]);closeSwipe();try{navigator.vibrate&&navi
 function exitSel(){sel=null;markSel()}
 function toggleSel(id){if(!sel)return;if(sel.has(id))sel.delete(id);else sel.add(id);if(!sel.size)sel=null;markSel()}
 function delSel(){
+  if(inTrash()){askPurge([...sel]);return}
   const ids=[...sel].filter(id=>items[id]&&!items[id].deletedAt);if(!ids.length)return;
   const now=Date.now();ids.forEach(id=>{items[id].deletedAt=now;items[id].updatedAt=now});
   save();sel=null;render();
@@ -2827,7 +2899,7 @@ document.addEventListener('keydown',e=>{
    Wer vor Ablauf der Haltezeit wischt, scrollt wie immer. Wer ohne Bewegung loslässt, bleibt in der Auswahl. */
 let dg=null;
 function armDrag(id,p,fresh){
-  if(!secById(tab)||$('#folders').hidden||inArch()||!sel||document.querySelector('.dlg'))return;
+  if(!secById(tab)||$('#folders').hidden||inArch()||inTrash()||!sel||document.querySelector('.dlg'))return;
   if(!fresh){try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}}
   dg={id,pid:p.pid,x0:p.cx,y0:p.cy,x:p.cx,y:p.cy,on:false,over:null,place:null,msg:''};
 }
@@ -2870,7 +2942,7 @@ function dragEdges(){
   if(l>0)w.scrollLeft-=Math.ceil(Math.min(l,EDGE)/5);
   else if(g>0)w.scrollLeft+=Math.ceil(Math.min(g,EDGE)/5);
 }
-const canReorder=()=>!!secById(tab)&&!searching()&&!inArch()&&isMan(tab);
+const canReorder=()=>!!secById(tab)&&!searching()&&!inArch()&&!inTrash()&&isMan(tab);
 /* Stelle zwischen den Karten suchen. Angepinnte und andere Karten bleiben getrennte Gruppen. */
 function findPlace(){
   for(const dy of [0,-14,14]){
@@ -2962,7 +3034,9 @@ window.addEventListener('blur',()=>endDrag(false));
 $('#main').addEventListener('touchmove',e=>{if(dg&&e.cancelable)e.preventDefault()},{passive:false});
 
 /* Wischen zum Löschen */
-const OPEN_X=-96;
+/* Kacheln sind schmal: Dort kommt nur eine schmale rote Leiste, und gelöscht wird erst beim Antippen.
+   In der Liste löscht auch weites Wischen. */
+const openX=()=>S.view==='list'?-96:-60;
 let sw=null,openSwipe=null,swipeJustEnded=false;
 function setX(el,x,anim){
   el.classList.toggle('anim',!!anim);el.style.transform=x?`translateX(${x}px)`:'';
@@ -2974,7 +3048,7 @@ $('#main').addEventListener('pointerdown',e=>{
   const el=e.target.closest('.swipe>.item');
   if(!el||e.button>0||sel)return;
   if(openSwipe&&openSwipe!==el)closeSwipe();
-  sw={el,x0:e.clientX,y0:e.clientY,base:el===openSwipe?OPEN_X:0,dx:0,mode:null,id:e.pointerId};
+  sw={el,x0:e.clientX,y0:e.clientY,base:el===openSwipe?openX():0,dx:0,mode:null,id:e.pointerId};
 });
 $('#main').addEventListener('pointermove',e=>{
   if(!sw||e.pointerId!==sw.id)return;
@@ -2986,7 +3060,7 @@ $('#main').addEventListener('pointermove',e=>{
   }
   if(sw.mode!=='h')return;
   e.preventDefault();
-  let x=Math.min(0,sw.base+dx);const w=sw.el.offsetWidth;if(x<-w)x=-w;
+  let x=Math.min(0,sw.base+dx);const far=S.view==='list'?-sw.el.offsetWidth:openX();if(x<far)x=far;
   sw.dx=x;setX(sw.el,x,false);
 });
 function endSwipe(e){
@@ -2995,8 +3069,8 @@ function endSwipe(e){
   if(s0.mode!=='h')return;
   swipeJustEnded=true;setTimeout(()=>swipeJustEnded=false,350);
   const w=s0.el.offsetWidth;
-  if(s0.dx<-w*0.6){setX(s0.el,-w,true);openSwipe=null;const id=s0.el.dataset.id;setTimeout(()=>softDelete(id),200)}
-  else if(s0.dx<OPEN_X/2){setX(s0.el,OPEN_X,true);openSwipe=s0.el}
+  if(S.view==='list'&&s0.dx<-w*0.6){setX(s0.el,-w,true);openSwipe=null;const id=s0.el.dataset.id;setTimeout(()=>softDelete(id),200)}
+  else if(s0.dx<openX()/2){setX(s0.el,openX(),true);openSwipe=s0.el}
   else{setX(s0.el,0,true);if(openSwipe===s0.el)openSwipe=null}
 }
 $('#main').addEventListener('pointerup',endSwipe);

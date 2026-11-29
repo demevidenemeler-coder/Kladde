@@ -1,5 +1,5 @@
 // Archiv und Suche (Treffer markieren, mehrere Wörter, „Suche eingrenzen“).
-import { test, expect, seed, tab, TODAY, tool, closeTool, group } from './helpers.mjs';
+import { test, expect, seed, tab, TODAY, tool, closeTool, group, openTrash } from './helpers.mjs';
 
 const OLD = new Date('2026-03-05T10:00:00+01:00').getTime();
 const note = (id, title, extra = {}) => ({ id, kind: 'note', title, body: '', html: '', tags: [], checklist: [], updatedAt: OLD, ...extra });
@@ -142,10 +142,9 @@ test.describe('Archiv', () => {
     await hold(page, 'n1');
     await page.locator('#selbar .del').click();
     await shown(page).toBe('n2');
-    await tab(page, 'Einstellungen').click();
-    await group(page, 'trash');
+    await openTrash(page);
     await page.locator('[data-restore="n1"]').click();
-    await tab(page, 'Notizen').click();
+    await page.locator('#folders [data-folder=""]').click();
     await shown(page).toBe('n2');
     await arch(page).click();
     await shown(page).toBe('n1');

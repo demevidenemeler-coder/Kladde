@@ -55,7 +55,12 @@ export async function closeTool(page) {
   await page.locator('.dlg .no').click();
   await expect(page.locator('.dlg')).toHaveCount(0);
 }
-// Klappt in den Optionen eine Gruppe auf: look, areas, backup, trash oder privacy.
+// Öffnet den Papierkorb des gezeigten Bereichs, ganz hinten in der Ordnerzeile.
+export async function openTrash(page) {
+  await page.locator('#folders [data-trash]').click();
+  await expect(page.locator('#folders [data-trash]')).toHaveAttribute('aria-pressed', 'true');
+}
+// Klappt in den Optionen eine Gruppe auf: look, areas, backup oder privacy.
 export async function group(page, name) {
   const b = page.locator(`[data-grp="${name}"]`);
   if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click();

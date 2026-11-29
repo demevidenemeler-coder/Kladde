@@ -1,4 +1,4 @@
-import { test, expect, seed, tab, newNote, tool, group } from './helpers.mjs';
+import { test, expect, seed, tab, newNote, tool, openTrash } from './helpers.mjs';
 
 test('App startet und zeigt alle Bereiche', async ({ page }) => {
   await page.goto('./');
@@ -32,10 +32,9 @@ test('Gelöschte Notiz landet im Papierkorb und lässt sich wiederherstellen', a
   await expect(page.locator('.toast')).toContainText('Notiz gelöscht');
   await expect(page.locator('#main')).not.toContainText('Wegwerfen');
 
-  await tab(page, 'Einstellungen').click();
-  await group(page, 'trash');
+  await openTrash(page);
   await page.locator('[data-restore="n1"]').click();
-  await tab(page, 'Notizen').click();
+  await page.locator('#folders [data-folder=""]').click();
   await expect(page.locator('#main')).toContainText('Wegwerfen');
 });
 

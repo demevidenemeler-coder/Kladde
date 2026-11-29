@@ -19,12 +19,13 @@ npm test
 - `more.spec.mjs` – Träume (Stimmung, Symbole, Statistik, Filter), Checklisten, Zähler neu starten und Verlauf bisheriger Serien, Kasten „Heute und die nächsten Tage“, Kalenderdatei (Erinnerungen, Maskierung, Zeilenumbruch), Einstellungen (Farbmodus, Bereiche, Startbereich, Papierkorb-Frist)
 - `select.spec.mjs` – Mehrfachauswahl: gedrückt halten, „Alle auswählen“ oben, Farbe, Löschen mit Rückgängig, Bereichswechsel
 - `folders.spec.mjs` – Ordner: anlegen, umbenennen, löschen, verschieben (Auswahl und Editor, Datum bleibt), Suche, Filter, Papierkorb, Sicherung mit und ohne Passwort, Zusammenführen, Schadcode
-- `drag.spec.mjs` – Ziehen in Ordner: mit Maus und nachgebildeten Fingerberührungen, mehrere Karten, Abbrechen, Scrollen und Wischen bleiben unverändert
+- `drag.spec.mjs` – Ziehen in Ordner: mit Maus und nachgebildeten Fingerberührungen, mehrere Karten, Abbrechen, Scrollen und Wischen bleiben unverändert, Kacheln und Liste nach links schieben zum Löschen
 - `back.spec.mjs` – Zurück-Taste: schließt nur den obersten Schritt (Fenster, Notiz, Auswahl, Suche, Ordner), keine überflüssigen Schritte
 - `sort.spec.mjs` – Anpinnen mit der Nadel auf der Karte (nichts verdeckt, nicht beim Auswählen), Ordner sortieren, Notizen sortieren (Titel, eigene Reihenfolge mit Maus und Finger), Zusammenführen
 - `lists.spec.mjs` – Checklisten (erledigte unten, verschieben, Rückgängig), Notizen kopieren, Vorlagen (auch Sicherung und Schadcode), Ziele bei Zählern
 - `archive.spec.mjs` – Archiv (archivieren, zurückholen, zählt nirgends mit, Sicherung), Suche (Treffer markieren, mehrere Wörter, Sonderzeichen, Schadcode), „Suche eingrenzen“
 - `dates.spec.mjs` – Notizen mit Datum (Karte, „Heute und die nächsten Tage“, Kalenderdatei nur mit Titel, Sicherung und Schadcode), eigene Reihenfolge bei Zählern, Träumen und Verträgen
+- `trash.spec.mjs` – Papierkorb in der Ordnerzeile: je Bereich getrennt, Karten wie sonst mit Knopf zum Wiederherstellen, Auswahl, kein versehentliches Ändern, endgültig löschen, leeren, Aufbewahrung, Zurück-Taste, Suche, schmale Handys
 - `tidy.spec.mjs` – Aufgeräumte Notiz (Checklisten-Knopf, Leiste unten mit Fenstern, Anzeige unter dem Text, Zurück-Taste), Checkliste läuft beim Schreiben mit (auch mit nachgestellter Tastatur), und Optionen in Gruppen, jeweils mit Prüfung, dass jede Funktion noch da ist
 - `offline.spec.mjs` – App ohne Internet, geänderte Dateien kommen auch ohne neue Versionsnummer an
 - `files.spec.mjs` – Versionsnummern in `index.html` und `sw.js` gleich, Offline-Liste vollständig, Manifest, Netzsperre-Regeln

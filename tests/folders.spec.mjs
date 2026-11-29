@@ -1,6 +1,6 @@
 // Ordner: anlegen, umbenennen, löschen, verschieben, Suche, Papierkorb, Sicherung.
 import { readFile } from 'node:fs/promises';
-import { test, expect, seed, tab, TODAY, tool, group } from './helpers.mjs';
+import { test, expect, seed, tab, TODAY, tool, group, openTrash } from './helpers.mjs';
 
 const OLD = new Date('2026-03-05T10:00:00+01:00').getTime();
 const note = (id, title, extra = {}) => ({ id, kind: 'note', title, body: 'Text', html: '<div>Text</div>', tags: [], checklist: [], updatedAt: OLD, ...extra });
@@ -261,18 +261,16 @@ test.describe('Zusammenspiel', () => {
     ]);
     await expect(page.locator('#sub')).toHaveText('1 Notiz');
     await expect(page.locator('#top .today')).toHaveCount(0);
-    await tab(page, 'Einstellungen').click();
-    await expect(page.locator('#main')).toContainText('Der Papierkorb ist leer.');
+    await openTrash(page);
+    await expect(page.locator('#main')).toContainText('Der Papierkorb ist leer');
     await expect(page.locator('#main')).not.toContainText('Gelöschter Ordner');
   });
 
   test('Notiz aus dem Papierkorb kommt in ihren Ordner zurück', async ({ page }) => {
     await seed(page, [folder('f1', 'Arbeit'), note('n1', 'Eins', { folderId: 'f1', deletedAt: TODAY.getTime() - 1000 })]);
     await expect(chip(page, 'f1')).toContainText('0');
-    await tab(page, 'Einstellungen').click();
-    await group(page, 'trash');
+    await openTrash(page);
     await page.locator('[data-restore="n1"]').click();
-    await tab(page, 'Notizen').click();
     await chip(page, 'f1').click();
     await expect(card(page, 'n1')).toBeVisible();
   });
