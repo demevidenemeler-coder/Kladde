@@ -32,6 +32,7 @@ npm test
 - `lock.spec.mjs` – Gesperrt: nichts Lesbares im Speicher, in Kopien und Sicherungen, Passwort und Notfall-Code, automatisches Schließen, Zusammenführen, neues Handy, manipulierte und beschädigte Daten, schmale Handys
 - `windows.spec.mjs` – Mehrere Fenster gleichzeitig, mit echter Uhr: nichts geht verloren, „Gesperrt“ bleibt gesperrt, Editor, Kopien, Abbruch beim Speichern
 - `speed.spec.mjs` – Viele Einträge (Karten laden schrittweise, „Alle auswählen“ nimmt alle mit, Suche wartet auf eine Tipp-Pause), nur das Kästchen hakt ab, Tastatur, Vorlesefunktion und lesbare Schrift auf farbigen Karten
+- `guard.spec.mjs` – Lange Links und Wörter (nichts wird breiter als der Bildschirm oder abgeschnitten), Teilen öffnet erst einen Entwurf, Zeitpunkte in der Zukunft verdrängen nichts
 - `offline.spec.mjs` – App ohne Internet, geänderte Dateien kommen auch ohne neue Versionsnummer an
 - `files.spec.mjs` – Versionsnummern in `index.html` und `sw.js` gleich, Offline-Liste vollständig, Manifest, Netzsperre-Regeln
 

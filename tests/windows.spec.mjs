@@ -335,3 +335,16 @@ test('Zwei Fenster ohne Hauptspeicher gleichen sich über den Spiegel ab', async
   await a.reload();
   for (const t of ['Aus A', 'Aus B']) await expect(a.locator('#main')).toContainText(t);
 });
+
+test('Ein Zeitpunkt weit in der Zukunft verdrängt keine Änderung aus einem anderen Fenster', async ({ open }) => {
+  const far = 1e15;
+  const a = await fill(open, [N('n1', 'Eins', { updatedAt: far, pinAt: far })]);
+  const b = await open({ deaf: true });
+  await edit(a, 'n1', 'Wichtige Änderung');
+  await expect.poll(() => titles(a)).toEqual(['Wichtige Änderung']);
+  // B kennt noch die alte Fassung mit dem falschen Zeitpunkt und pinnt sie nur an
+  await card(b, 'n1').locator('[data-pin]').click();
+  await expect.poll(async () => !!(await main(b)).n1.pinned).toBe(true);
+  expect(await titles(b)).toEqual(['Wichtige Änderung']);
+  expect((await main(b)).n1.pinAt).toBeLessThan(far);
+});

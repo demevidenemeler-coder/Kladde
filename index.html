@@ -132,6 +132,7 @@ textarea.dump{width:100%;height:140px;margin-top:10px;border:1px solid var(--lin
 .ebar button{font-size:16px;padding:10px 6px}
 .ebar .cancel{justify-self:start;color:var(--muted)}
 .etc{text-align:center;min-width:0}
+.estat.todo{color:var(--ink);font-weight:700}
 .estat{display:block;font-size:12px;line-height:14px;height:14px;color:var(--muted)}
 .ebar .save{justify-self:end;color:var(--ink);font-weight:800}
 .efields{flex:1;overflow-y:auto;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 40px + var(--kb,0px));max-width:620px;width:100%;margin:0 auto}
@@ -147,6 +148,12 @@ textarea.field.body{min-height:42vh;resize:none;font-family:var(--read);font-siz
 .taginput button{flex:none;padding:0 16px;border-radius:12px;background:var(--ink-weak);color:var(--ink);font-weight:700}
 .chosen{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chosen .chip{background:var(--ink);border-color:var(--ink);color:var(--card);display:flex;align-items:center;gap:6px;padding-right:8px}
+.chosen .chip,.stats .chip{flex:0 1 auto;min-width:0;max-width:100%;border-radius:18px;text-align:left;overflow-wrap:anywhere}
+.cl{min-width:0}.cli .t{min-width:0}
+.toast{width:max-content}
+.toast span{overflow-wrap:break-word;min-width:0}
+.tag{border-radius:12px}
+.dlg h3,.dlg p,.item .when,.item .extra,.cli .t{overflow-wrap:anywhere}
 .chosen .chip b{font-weight:400;font-size:18px;line-height:1}
 .hint{font-size:14px;color:var(--muted);margin-top:8px}
 .modes{display:grid;gap:8px}
@@ -179,6 +186,7 @@ textarea.field.body{min-height:42vh;resize:none;font-family:var(--read);font-siz
 .today h2{margin:0 0 6px;font-size:15px;color:var(--ink)}
 .today button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:8px 0;border-top:1px solid var(--line);font-size:16px}
 .today button:first-of-type{border-top:0}
+.today button span:first-child{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .today button span:last-child{color:var(--muted);white-space:nowrap}
 .today button span.hot:last-child{color:var(--red);font-weight:700}
 .cl{margin-top:8px;display:grid;gap:2px}
@@ -382,7 +390,7 @@ html[data-view="tiles"] .swipe>.item{will-change:auto}
 .xres{margin-top:8px}
 .xhit{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--text)}
 .xhit .xk{display:inline-block;font-size:12px;font-weight:700;color:var(--ink);background:var(--ink-weak);border-radius:999px;padding:2px 9px;margin-bottom:6px}
-.xhit strong{display:block;font-size:16px;line-height:1.3}
+.xhit strong{display:block;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
 .xhit small{display:block;color:var(--muted);font-size:13.5px;margin-top:3px;line-height:1.4;overflow-wrap:anywhere}
 .xmore{display:block;width:100%;margin-top:8px;padding:10px;border-radius:12px;background:var(--ink-weak);color:var(--ink);font-weight:700;font-size:14.5px}
 .dlg .field{margin-top:12px}
@@ -645,7 +653,7 @@ body.dragging .fchip[data-lock]{display:none}
 
 <script>
 (function(){
-const VERSION='32';
+const VERSION='33';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -718,12 +726,18 @@ const fromText=t=>t===undefined?undefined:JSON.parse(t);
 const vidOf=v=>okVault(v)?v.vid:'';
 const storeText=(texts,at,ch)=>'{'+(ch&&ch.length?'"ch":'+JSON.stringify(ch)+',':'')+'"items":{'+[...texts].map(([k,v])=>JSON.stringify(k)+':'+v).join(',')+'},"savedAt":'+at+'}';
 const changedIds=cur=>[...new Set([...base.keys(),...cur.keys()])].filter(id=>base.get(id)!==cur.get(id));
+/* Ein Zeitpunkt weit in der Zukunft (manipulierte Sicherung, falsch gestellte Uhr) zählt beim Vergleichen nicht. Sonst würde er jede spätere echte Änderung verdrängen.
+   Gespeicherte Angaben bleiben dabei unverändert: Geht nur die Uhr dieses Geräts nach, darf kein richtiges Datum verloren gehen. */
+const soon=()=>Date.now()+864e5;
+const sane=v=>{const n=+v||0;return n>0&&n<=soon()?n:0};
+/* Zeitpunkt einer neuen Änderung: nie älter als der bisherige */
+const nextAt=v=>{const n=Date.now(),o=sane(v);return o>n?o+1:n};
 /* Ordner, Anpinnen, Reihenfolge und Archiv haben eigene Zeitpunkte: Es gilt jeweils die letzte Änderung, egal welcher Inhalt neuer ist.
    o ist der bisherige Eintrag, i der andere, res einer von beiden oder eine Kopie. Rückgabe: true, wenn aus i etwas Sichtbares dazukam */
 function mixMeta(res,o,i){
   let took=false;
   for(const[key,at]of[['folderId','folderAt'],['pinned','pinAt'],['pos','posAt'],['archived','archAt']]){
-    const a=+i[at]||0,b=+o[at]||0;
+    const a=sane(i[at]),b=sane(o[at]);
     if(a===b)continue;
     const src=a>b?i:o;if(res===src)continue;
     if(src[key]!=null)res[key]=src[key];else delete res[key];
@@ -734,7 +748,7 @@ function mixMeta(res,o,i){
 }
 /* Derselbe Eintrag wurde in zwei Fenstern geändert: m ist die eigene Fassung, t die gespeicherte */
 function blend(m,t){
-  const r={...((t.updatedAt||0)>(m.updatedAt||0)?t:m)},l=Math.max(+m.lockAt||0,+t.lockAt||0);
+  const r={...(sane(t.updatedAt)>sane(m.updatedAt)?t:m)},l=Math.max(sane(m.lockAt),sane(t.lockAt));
   mixMeta(r,m,t);
   if(l)r.lockAt=l;
   return r;
@@ -753,7 +767,7 @@ function mixVault(b,m,t){
   if(!okVault(m))return t;
   if(!okVault(t))return t===undefined&&vidOf(b)===m.vid?t:m;
   if(m.vid!==t.vid)return vidOf(b)===t.vid?m:t;
-  const r={...((m.updatedAt||0)>=(t.updatedAt||0)?m:t)};
+  const r={...(sane(m.updatedAt)>=sane(t.updatedAt)?m:t)};
   if(vidOf(b)===m.vid)for(const k of['pw','rc']){
     const x=JSON.stringify(b[k]);
     if(JSON.stringify(m[k])===x)r[k]=t[k];else if(JSON.stringify(t[k])===x)r[k]=m[k];
@@ -897,7 +911,8 @@ async function adopt(){
 /* Aus einer Sicherung oder Kopie kann in jedem Feld alles Mögliche stehen. Hier bekommt jedes Feld die richtige Art,
    damit ein kaputter Eintrag nie die ganze Liste lahmlegt. Richtige Angaben und unbekannte Felder bleiben unverändert. */
 const F_TEXT=['title','body','html','note','text','provider','number','name','sec','cat','interval','renewal','noticeU','mode','mood','color','folderId'];
-const F_NUM=['updatedAt','folderAt','pinAt','posAt','archAt','lockAt','pos','best','restarts','goal','minTerm','extendM','noticeN','cost'];
+const F_AT=['updatedAt','folderAt','pinAt','posAt','archAt','lockAt'];
+const F_NUM=[...F_AT,'pos','best','restarts','goal','minTerm','extendM','noticeN','cost'];
 const F_DATE=['date','start','endDate','due'];
 const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const asText=v=>typeof v==='string'?v:typeof v==='number'?String(v):null;
@@ -1306,16 +1321,16 @@ function ensurePos(kind){
   let min=all.reduce((m,i)=>Math.min(m,posOr(i,m)),0);
   miss.sort(byUpdated).reverse().forEach(i=>{i.pos=--min;if(!+i.posAt)i.posAt=1});
 }
-function setPin(i,on){i.pinned=!!on;i.pinAt=Date.now()}
+function setPin(i,on){i.pinned=!!on;i.pinAt=nextAt(i.pinAt)}
 function folderOf(i){const f=i.folderId!=null?items[i.folderId]:null,sc=secOfKind(i.kind);return isFolder(f)&&sc&&f.sec===sc.id?f:null}
 /* Gewählter Ordner. Beim Suchen gilt er nicht, denn die Suche geht immer über alles. */
 function activeFolder(){if(searching()||!folderFilter)return null;const f=items[folderFilter];return isFolder(f)&&f.sec===tab?f:null}
 function inFolder(list){const a=activeFolder();return a?list.filter(i=>i.folderId===a.id):list}
-function setFolder(i,id){if(id)i.folderId=id;else delete i.folderId;i.folderAt=Date.now()}
+function setFolder(i,id){if(id)i.folderId=id;else delete i.folderId;i.folderAt=nextAt(i.folderAt)}
 const inActive=()=>{const a=activeFolder();return a?{folderId:a.id,folderAt:Date.now()}:{}};
 function lastBackup(){try{return+localStorage.getItem(LSB)||0}catch(e){return 0}}
 const daysSince=ts=>Math.floor((Date.now()-ts)/864e5);
-function touch(it){it.updatedAt=Date.now();put(it)}
+function touch(it){it.updatedAt=nextAt(it.updatedAt);put(it)}
 function noteTitle(n){const b=(n.body||'').trim();return(n.title||'').trim()||b.split('\n')[0]||((n.checklist||[]).length?'Checkliste':'Ohne Titel')}
 function itemTitle(i){
   if(i.kind==='note')return noteTitle(i);
@@ -1678,8 +1693,7 @@ function sortFolders(sec){
     if(b){const i=+b.dataset.i,k=i+ +b.dataset.mv;if(list[k]){[list[i],list[k]]=[list[k],list[i]];draw()}}
     else if(e.target.closest('[data-az]')){list.sort(byName);draw()}
     else if(e.target.closest('.yes')){
-      const now=Date.now();
-      list.forEach((f,i)=>{const x=items[f.id];if(isFolder(x)){x.pos=i;x.posAt=now}});
+      list.forEach((f,i)=>{const x=items[f.id];if(isFolder(x)){x.pos=i;x.posAt=nextAt(x.posAt)}});
       d.remove();save();render();toast('Reihenfolge gespeichert');
     }
   };
@@ -1863,7 +1877,7 @@ function noteCard(n){
   const cl=[...pts.filter(x=>!x.done),...pts.filter(x=>x.done)].sort((a,b)=>found(b)-found(a));
   const done=cl.filter(x=>x.done).length;
   const wc=wordCount(body);
-  return `<div class="item haspin" data-id="${esc(n.id)}"${colorAttr(n.color)}><div class="row"><h3>${n.deletedAt&&n.pinned?PIN:''}${ttl(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short'})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
+  return `<div class="item haspin" data-id="${esc(n.id)}"${colorAttr(n.color)}><div class="row"><h3>${n.deletedAt&&n.pinned?PIN:''}${ttl(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short',...(+d>soon()?{year:'numeric'}:{})})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
     ${dueLine(n)}
     ${prev?`<p class="preview">${esc(searchPrev(prev))}</p>`:''}
     ${cl.length?`<div class="cl"><div class="prog">${done} von ${cl.length} erledigt</div>${cl.slice(0,5).map(x=>`<span class="cli${x.done?' done':''}"><button class="ck" role="checkbox" aria-checked="${!!x.done}" aria-label="${esc(x.text)}" data-note="${esc(n.id)}" data-check="${esc(x.id)}">${TICK}</button><span class="t">${esc(x.text)}</span></span>`).join('')}${cl.length>5?`<div class="more">+ ${cl.length-5} weitere</div>`:''}</div>`:''}
@@ -2004,7 +2018,7 @@ function restore(ids){
   const old=ids.filter(id=>items[id]&&items[id].deletedAt).map(id=>[id,items[id].deletedAt]),n=old.length;
   sel=null;
   if(!n){render();return}
-  const put=del=>{const now=Date.now();old.forEach(([id,at])=>{const i=items[id];if(!i)return;if(del)i.deletedAt=at;else delete i.deletedAt;i.updatedAt=now});save();render()};
+  const put=del=>{old.forEach(([id,at])=>{const i=items[id];if(!i)return;if(del)i.deletedAt=at;else delete i.deletedAt;i.updatedAt=nextAt(i.updatedAt)});save();render()};
   put(false);
   const arch=old.filter(([id])=>items[id].archived).length;
   toast(n===1?'Wiederhergestellt'+(arch?', liegt im Archiv':''):SEL_PLURAL(n)+' wiederhergestellt'+(arch?', '+arch+' davon im Archiv':''),'Rückgängig',()=>put(true));
@@ -2419,7 +2433,7 @@ async function vForgot(v){
 async function vSave(v,change){
   if(!await fresh()){toast(BUSY);return false}
   const cur=vault();if(!cur||cur.vid!==v.vid)return false;
-  items[VID]={...cur,...change,updatedAt:Date.now()};save();
+  items[VID]={...cur,...change,updatedAt:nextAt(cur.updatedAt)};save();
   if(await fresh()&&vidOf(vault())===v.vid)return true;
   toast(BUSY);return false;
 }
@@ -2502,11 +2516,11 @@ async function lockIds(ids){
   if(idbBroken){toast('Sperren geht gerade nicht. Schließe die App und öffne sie neu.');return}
   if(!await vNeed())return;
   if(!await fresh()){toast(BUSY);return}
-  const key=vKey,vid=vVid,now=Date.now(),fail=()=>toast('Sperren hat nicht geklappt. Es wurde nichts geändert.');
+  const key=vKey,vid=vVid,fail=()=>toast('Sperren hat nicht geklappt. Es wurde nichts geändert.');
   const list=ids.map(id=>items[id]).filter(i=>i&&!i.deletedAt&&secOfKind(i.kind));
   if(!key||!list.length){render();return}
   const was=list.map(i=>JSON.stringify(i));
-  let out;try{out=await sealAll(key,vid,list.map((i,k)=>({...JSON.parse(was[k]),lockAt:now})))}catch(e){fail();return}
+  let out;try{out=await sealAll(key,vid,list.map((i,k)=>(x=>({...x,lockAt:nextAt(x.lockAt)}))(JSON.parse(was[k]))))}catch(e){fail();return}
   if(vKey!==key||list.some((i,k)=>JSON.stringify(items[i.id])!==was[k])){fail();return}
   sel=null;vApply(out);
   save();render();toast(SEL_PLURAL(out.length)+' gesperrt');
@@ -2516,9 +2530,9 @@ function vApply(out){out.forEach(([x,e])=>{items[x.id]=e;secret[x.id]=x});vGen++
 async function unlockIds(ids){
   await vChain;
   if(!await fresh()){toast(BUSY);return}
-  const list=ids.filter(id=>secret[id]&&isLocked(items[id])),now=Date.now();
+  const list=ids.filter(id=>secret[id]&&isLocked(items[id]));
   sel=null;
-  list.forEach(id=>{items[id]={...secret[id],lockAt:now};delete secret[id]});
+  list.forEach(id=>{items[id]={...secret[id],lockAt:nextAt(secret[id].lockAt)};delete secret[id]});
   vGen++;fixFolders();save();render();
   if(list.length)toast(SEL_PLURAL(list.length)+' entsperrt');
 }
@@ -2813,11 +2827,14 @@ $('#file').onchange=async e=>{
     const shut=isLocked(items[i.id])&&!secret[i.id];
     if((shut&&!fromV.has(i))||(isLocked(items[i.id])&&!secOfKind(i.kind))||(fromV.has(i)&&!vKey))continue;
     const o=get(i.id),wasV=!!secret[i.id],isV=fromV.has(i);let took=false,res=o;
+    /* Zeitpunkte in der Zukunft: Was es hier schon gibt, hat Vorrang, auch beim Sperren. Neues gilt als gerade geändert. */
+    for(const k of F_AT)if(+i[k]>soon()){if(k==='updatedAt')i[k]=o?0:Date.now();else delete i[k]}
+    if(+i.deletedAt>soon())i.deletedAt=Date.now();
     if(o&&isV&&!secOfKind(o.kind))continue;
-    if(!o||(i.updatedAt||0)>(o.updatedAt||0)){res=i;took=true}
+    if(!o||sane(i.updatedAt)>sane(o.updatedAt)){res=i;took=true}
     if(o&&mixMeta(res,o,i))took=true;
     /* Gesperrt oder nicht: Auch hier gilt die letzte Änderung. Im Zweifel bleibt der Eintrag gesperrt. */
-    const la=+i.lockAt||0,lb=o?+o.lockAt||0:0,toV=!o||la===lb?isV||wasV:la>lb?isV:wasV;
+    const la=sane(i.lockAt),lb=o?sane(o.lockAt):0,toV=!o||la===lb?isV||wasV:la>lb?isV:wasV;
     if(la||lb)res.lockAt=Math.max(la,lb);
     if(o&&toV!==wasV)took=true;
     if(toV)lockNow.push(res);
@@ -2839,11 +2856,15 @@ $('#file').onchange=async e=>{
 /* Automatisch speichern: alles, was du tippst oder änderst, wird nach einer halben Sekunde gesichert.
    „Zurück“, „Fertig“, die Zurück-Geste des Handys und das Wechseln in eine andere App speichern ebenfalls. */
 let saved=null, savedBody=null, origItem=null, autoT=0, editChanged=false;
+/* shared: Der Entwurf kam über „Teilen“. Jeder Link kann das auslösen, darum wird er erst gespeichert, wenn du etwas änderst oder „Fertig“ drückst. */
+let shared=false;
+function keepShared(){if(shared)saved=savedBody=null}
+function showNotes(){if(S.sections.notes===false){S.sections.notes=true;saveSettings();tab='notes'}}
 function cleanCopy(d){const c=JSON.parse(JSON.stringify(d));if(c.checklist)c.checklist=c.checklist.filter(x=>x.text.trim());delete c._touched;return c}
 const sigOf=d=>{const c=cleanCopy(d);delete c.updatedAt;return JSON.stringify(c)};
 /* Wie sigOf, aber ohne Ordner: So lässt sich erkennen, ob nur verschoben wurde (dann bleibt das Datum). */
 const bodySig=d=>{const c=cleanCopy(d);delete c.updatedAt;delete c.folderId;delete c.folderAt;return JSON.stringify(c)};
-function setStat(t){const e=$('#estat');if(e)e.textContent=t}
+function setStat(t){const e=$('#estat');if(e){e.textContent=t;e.classList.toggle('todo',shared)}}
 function autosave(){
   if(!draft)return false;
   if(draft.kind==='note')syncNote();
@@ -2855,9 +2876,10 @@ function autosave(){
   const sg=sigOf(draft);
   if(sg===saved)return false;
   const c=cleanCopy(draft),old=get(c.id),bs=bodySig(draft);
-  c.updatedAt=old&&bs===savedBody?old.updatedAt:Date.now();
+  c.updatedAt=old&&bs===savedBody?old.updatedAt:nextAt(old&&old.updatedAt);
   put(c,draftSecret);
   saved=sg;savedBody=bs;editChanged=true;
+  if(shared){shared=false;showNotes()}
   setStat('Automatisch gespeichert');
   return true;
 }
@@ -2881,11 +2903,11 @@ function openEditor(item,fresh,sec){
   $('#editor').classList.add('open');
   syncBack();
   $('#efields').scrollTop=0;
-  if(fresh){const f={note:'#nt',dream:'#dtx',contract:'#kt',counter:null}[draft.kind];if(f)setTimeout(()=>{const el=$(f);el&&el.focus()},300)}
+  if(fresh&&!shared){const f={note:'#nt',dream:'#dtx',contract:'#kt',counter:null}[draft.kind];if(f)setTimeout(()=>{const el=$(f);el&&el.focus()},300)}
 }
 function shutEditor(){
   clearTimeout(autoT);
-  $('#editor').classList.remove('open');draft=null;draftSecret=false;
+  $('#editor').classList.remove('open');draft=null;draftSecret=false;shared=false;
   syncBack();
 }
 function closeEditor(){shutEditor();render()}
@@ -2900,9 +2922,10 @@ function finishEdit(){
   clearTimeout(autoT);
   autosave();
   const id=draft.id,wasNew=isNew,prev=origItem,changed=editChanged,sec=draftSecret;
-  const emptied=isEmpty(draft)&&!wasNew&&sigOf(draft)!==saved;
+  const emptied=isEmpty(draft)&&!wasNew&&sigOf(draft)!==saved,left=shared&&!isEmpty(draft)?cleanCopy(draft):null;
   shutEditor();render();
-  if(emptied)toast('Leer – der bisherige Inhalt bleibt erhalten');
+  if(left)toast('Nicht gespeichert','Doch speichern',()=>{touch(left);showNotes();render()});
+  else if(emptied)toast('Leer – der bisherige Inhalt bleibt erhalten');
   else if(changed){
     if(!wasNew&&prev)toast('Gespeichert','Rückgängig',()=>{put(prev,sec);render()});
     else toast('Gespeichert');
@@ -3282,7 +3305,7 @@ const newPoints=(list,keep)=>(Array.isArray(list)?list:[]).filter(x=>x&&str(x.te
 function copyNote(){
   syncNote();
   if(isEmpty(draft)){toast('Die Notiz ist noch leer');return}
-  flushAuto();
+  keepShared();flushAuto();
   const d=cleanCopy(draft);
   const c={id:newId('n'),kind:'note',title:noteTitle(d)+' (Kopie)',body:d.body,html:d.html,tags:[...(d.tags||[])],checklist:newPoints(d.checklist,true),...(d.color?{color:d.color}:{}),...(d.folderId?{folderId:d.folderId}:{})};
   const sec=draftSecret;
@@ -3635,7 +3658,7 @@ function drawSelBar(){
 }
 $('#selall').onclick=()=>{if(!sel)return;const v=visIds();if(sel.size===v.length)exitSel();else{sel=new Set(v);markSel()}};
 $('#sellock').onclick=()=>{if(sel&&!inTrash()&&!inLock())lockIds([...sel])};
-function setArch(i,on){if(on)i.archived=true;else delete i.archived;i.archAt=Date.now()}
+function setArch(i,on){if(on)i.archived=true;else delete i.archived;i.archAt=nextAt(i.archAt)}
 function archive(ids,on){
   const list=ids.filter(id=>items[id]&&!items[id].deletedAt&&!!items[id].archived!==on);
   sel=null;
@@ -3670,9 +3693,9 @@ function delSel(){
   if(inTrash()){askPurge([...sel]);return}
   if(inLock()){vDelete([...sel]);return}
   const ids=[...sel].filter(id=>items[id]&&!items[id].deletedAt);if(!ids.length)return;
-  const now=Date.now();ids.forEach(id=>{items[id].deletedAt=now;items[id].updatedAt=now});
+  const now=Date.now();ids.forEach(id=>{items[id].deletedAt=now;items[id].updatedAt=nextAt(items[id].updatedAt)});
   save();sel=null;render();
-  toast(SEL_PLURAL(ids.length)+' gelöscht','Rückgängig',()=>{ids.forEach(id=>{if(items[id]){delete items[id].deletedAt;items[id].updatedAt=Date.now()}});save();render()});
+  toast(SEL_PLURAL(ids.length)+' gelöscht','Rückgängig',()=>{ids.forEach(id=>{if(items[id]){delete items[id].deletedAt;items[id].updatedAt=nextAt(items[id].updatedAt)}});save();render()});
 }
 async function folderSel(){
   const sec=secById(tab),ids=[...sel].filter(id=>items[id]);if(!ids.length||!sec)return;
@@ -3703,9 +3726,9 @@ function colorSel(){
     if(e.target===d){d.remove();return}
     const b=e.target.closest('[data-col]');if(!b)return;
     const c=b.dataset.col,old=ids.filter(id=>items[id]&&!isLocked(items[id])).map(id=>[id,items[id].color]);
-    const now=Date.now();old.forEach(([id])=>{if(c)items[id].color=c;else delete items[id].color;items[id].updatedAt=now});
+    old.forEach(([id])=>{if(c)items[id].color=c;else delete items[id].color;items[id].updatedAt=nextAt(items[id].updatedAt)});
     d.remove();save();sel=null;render();
-    toast('Farbe geändert','Rückgängig',()=>{old.forEach(([id,o])=>{if(!items[id])return;if(o)items[id].color=o;else delete items[id].color;items[id].updatedAt=Date.now()});save();render()});
+    toast('Farbe geändert','Rückgängig',()=>{old.forEach(([id,o])=>{if(!items[id])return;if(o)items[id].color=o;else delete items[id].color;items[id].updatedAt=nextAt(items[id].updatedAt)});save();render()});
   };
 }
 $('#main').addEventListener('pointerdown',e=>{
@@ -3817,7 +3840,7 @@ function reorderCards(ids,place){
   next.splice(next.indexOf(t)+(place.after?1:0),0,...mv);
   if(next.every((i,k)=>i===seq[k])){render();return}
   const old=seq.map(i=>[i.id,i.pos]);
-  const put=list=>{const now=Date.now();list.forEach(([id,p])=>{if(items[id]){items[id].pos=p;items[id].posAt=now}});save();render()};
+  const put=list=>{list.forEach(([id,p])=>{if(items[id]){items[id].pos=p;items[id].posAt=nextAt(items[id].posAt)}});save();render()};
   put(next.map((i,k)=>[i.id,k]));
   toast('Reihenfolge geändert','Rückgängig',()=>put(old));
 }
@@ -3927,7 +3950,7 @@ $('#fab').onclick=()=>{
   else if(tab==='dreams')openEditor({id:newId('d'),kind:'dream',date:today(),title:'',text:'',symbols:tf?[tf]:[],...(cf?{mood:cf}:{}),...inActive()},true,inLock());
   else if(tab==='contracts')openEditor({id:newId('k'),kind:'contract',title:'',provider:'',cat:cf||'',cost:'',interval:'month',start:'',minTerm:0,renewal:'monthly',extendM:12,noticeN:1,noticeU:'months',note:'',number:'',...inActive()},true,inLock());
 };
-$('#save').onclick=finishEdit;
+$('#save').onclick=()=>{keepShared();finishEdit()};
 $('#cancel').onclick=finishEdit;
 ['input','change','click','keyup'].forEach(ev=>$('#efields').addEventListener(ev,scheduleAuto));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&draft&&!document.querySelector('.dlg'))finishEdit()});
@@ -3949,11 +3972,13 @@ function handleShare(u){
   let body=text;
   if(link&&!body.includes(link))body=body?body+'\n'+link:link;
   const it={id:newId('n'),kind:'note',title:title===text?'':title,body,html:textToHtml(body),tags:[],checklist:[]};
-  if(S.sections.notes===false){S.sections.notes=true;saveSettings()}
-  touch(it);
-  go('notes');
-  openEditor(JSON.parse(JSON.stringify(items[it.id])),false);
-  toast('Als Notiz gespeichert');
+  if(S.sections.notes!==false)go('notes');
+  shared=true;
+  openEditor(it,true);
+  /* Der unveränderte Text gilt als bekannt: Das automatische Speichern lässt ihn dann in Ruhe */
+  syncNote();saved=sigOf(draft);savedBody=bodySig(draft);
+  tplUsed=draft;drawTpls();
+  setStat('Noch nicht gespeichert');
   return true;
 }
 function handleShortcut(){
