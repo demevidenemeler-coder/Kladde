@@ -2,7 +2,7 @@
 // Mit stehender Uhr hätten alle gespeicherten Stände denselben Zeitpunkt, und Fehler beim Zusammenführen blieben unentdeckt.
 import { test as base, expect } from '@playwright/test';
 
-const PW = 'drei kleine Wörter', PW2 = 'ganz anderes Passwort';
+const PW = 'kleine Wörter tanzen', PW2 = 'ganz anderes Fahrrad';
 const N = (id, title, x = {}) => ({ id, kind: 'note', title, body: 'Text', html: 'Text', tags: [], checklist: [], updatedAt: 1000, ...x });
 
 // open() öffnet ein weiteres Fenster. Mit { deaf: true } erfährt es nichts von den anderen, wie ein Fenster, das der Browser angehalten hat.

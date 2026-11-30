@@ -487,6 +487,7 @@ html[data-view="tiles"] .item:not(.counter):not(.contract):not(.dream) .ftag{ord
 .dlg .mode strong{overflow-wrap:anywhere}
 .dlg .mode svg{flex:none;width:20px;height:20px;color:var(--c,var(--muted))}
 .dlg .err{color:var(--red);min-height:20px}
+.dlg .err,#pwe{scroll-margin:14px}
 
 /* ===== Sortieren ===== */
 .subrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -660,7 +661,7 @@ body.dragging .fchip[data-lock]{display:none}
 
 <script>
 (function(){
-const VERSION='34';
+const VERSION='1.35';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2182,19 +2183,33 @@ async function decryptText(obj,pw){
   return new TextDecoder().decode(pt);
 }
 /* Wie leicht ist ein neues Passwort zu erraten? Alles wird hier auf dem Gerät geprüft. Vorhandene Passwörter gelten immer weiter. */
-const fold=t=>t.normalize('NFC').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue');
+/* Auch türkische Buchstaben: „Beşiktaş“ zählt wie „besiktas“ */
+const fold=t=>t.normalize('NFC').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ı/g,'i').normalize('NFD').replace(/\p{M}/gu,'').normalize('NFC');
 const PW_WORDS=('passwort password passwd kennwort kladde geheimnis geheim notizbuch notizen notiz tagebuch gesperrt sicherung backup handy telefon computer internet '+
   'hallo willkommen welcome schatz schatzi liebe ichliebedich iloveyou arschloch sonnenschein sunshine prinzessin princess engel baby mausi hase '+
   'admin administrator login master letmein access secret test tester user gast super hello love monkey dragon shadow killer freedom whatever trustno '+
   'fußball football baseball schalke bayern dortmund borussia werder hamburg berlin münchen köln deutschland pokemon starwars batman superman minecraft fortnite '+
   'samsung iphone android google facebook whatsapp microsoft apple ferrari porsche mercedes '+
   'frühling sommer herbst winter januar februar april juni juli august september oktober november dezember montag dienstag mittwoch donnerstag freitag samstag sonntag '+
-  'michael thomas andreas stefan christian alexander daniel sebastian martin peter frank markus matthias jessica sabrina nicole sandra stefanie melanie julia anna laura lukas leon murat mehmet mustafa fatma ayse')
+  'michael thomas andreas stefan christian alexander daniel sebastian martin peter frank markus matthias jessica sabrina nicole sandra stefanie melanie julia anna laura lukas leon murat mehmet mustafa fatma ayse '+
+  'galatasaray fenerbahce besiktas trabzonspor istanbul ankara izmir merhaba seviyorum canim askim sifre yasemin elif zeynep emre ahmet ali kevin')
   .split(' ').map(fold).sort((a,b)=>b.length-a.length);
 /* Tastaturreihen und Reihenfolgen, vorwärts und rückwärts: jedes Stück ab 5 Zeichen, vom Anfang aus schon ab 4 */
 const PW_ROWS=[...new Set(['qwertzuiop','asdfghjkl','yxcvbnm','qwertyuiop','zxcvbnm','1q2w3e4r5t6z','1qay2wsx3edc','abcdefghijklmnopqrstuvwxyz','12345678901234567890']
   .flatMap(r=>[r,[...r].reverse().join('')])
   .flatMap(r=>{const l=[];for(let n=r.length;n>3;n--)for(let i=0;i+n<=r.length;i++)if(n>4||!i)l.push(r.substr(i,n));return l}))].sort((a,b)=>b.length-a.length);
+/* Zahlwörter, Wochentage und Monate. Sie zählen nur dann nicht, wenn ein Wort ganz daraus besteht: „Zweig“ ist nicht „zwei“. */
+const PW_NUM=('null ein eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf sech sieb zwanzig dreißig zig und hundert tausend million märz mai sonnabend '+
+  'zero one two three four five six seven eight nine ten eleven twelve twenty hundred thousand '+
+  'sıfır bir iki üç dört beş altı yedi sekiz dokuz yirmi otuz kırk elli yüz bin '+
+  'monday tuesday wednesday thursday friday saturday sunday january february march may june july october december '+
+  'pazartesi salı çarşamba perşembe cuma cumartesi pazar ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık').split(' ').map(fold);
+/* Besteht t ganz aus bekannten Wörtern und Reihenfolgen? Schrittweise statt mit einem Suchmuster, damit lange Eingaben nicht bremsen. */
+function pwKnown(t){
+  const ok=[true];
+  for(let i=0;i<t.length;i++)if(ok[i])for(const l of[PW_WORDS,PW_NUM,PW_ROWS])for(const w of l)if(!ok[i+w.length]&&t.startsWith(w,i))ok[i+w.length]=true;
+  return !!ok[t.length];
+}
 /* Was bleibt übrig, wenn Reihenfolgen und bekannte Wörter wegfallen? */
 function pwStrip(t){
   let words=0,hit=false;
@@ -2202,33 +2217,77 @@ function pwStrip(t){
   for(const w of PW_WORDS)if(t.includes(w)){words+=t.split(w).length-1;t=t.split(w).join(' ');hit=true}
   return{t,words,hit};
 }
-/* Rückgabe: ein Fehlertext oder '' */
-function pwWeak(p){
-  if(p.length<8)return 'Mindestens 8 Zeichen.';
-  const t=fold(p).slice(0,200);
-  if(/^[\d\s.,:/-]+$/.test(t))return 'Nur Zahlen sind zu leicht zu erraten. Nimm lieber mehrere Wörter.';
-  if(new Set(t).size<5)return 'Das sind zu viele gleiche Zeichen. Nimm lieber mehrere Wörter.';
-  for(let n=1;n<8&&n*2<=t.length;n++)if(t===t.slice(0,n).repeat(Math.ceil(t.length/n)).slice(0,t.length))return 'Das wiederholt sich nur. Nimm lieber mehrere Wörter.';
-  /* Auch mit ausgetauschten Zeichen wie in „P@ssw0rt1“ */
-  const swap=x=>x.replace(/[^a-z]+$/,'').replace(/[@4]/g,'a').replace(/0/g,'o').replace(/[1!]/g,'i').replace(/3/g,'e').replace(/[5$]/g,'s').replace(/7/g,'t');
-  for(const x of[t,swap(t)]){
-    const r=pwStrip(x);
-    if(r.hit&&r.words<3&&r.t.replace(/[^\p{L}]/gu,'').length<3)return 'Das ist zu leicht zu erraten. Nimm lieber mehrere Wörter, die nicht zusammengehören.';
+/* Ausgetauschte Zeichen wie in „P@ssw0rt“ */
+const pwSwap=x=>x.replace(/[@4]/g,'a').replace(/0/g,'o').replace(/[1!]/g,'i').replace(/3/g,'e').replace(/[5$]/g,'s').replace(/7/g,'t');
+/* Zahlen und Zeichen davor und dahinter sind nur Anhang. Erst danach wird getauscht, sonst würde aus „Elif2010!“ ein längeres Wort. */
+const pwCore=x=>x.replace(/^[^\p{L}]+/u,'').replace(/[^\p{L}\p{M}]+$/u,'');
+const pwLen=x=>(x.match(/\p{L}/gu)||[]).length;
+/* Zerlegt in Wörter. Nur solche mit mindestens 3 Buchstaben am Stück zählen. Ein getauschtes Zeichen mitten im Wort trennt nicht („Gal@tasaray“ ist ein Wort).
+   Stehen auf beiden Seiten mindestens 4 Buchstaben, trennt es („Ziegel7Wolke“ sind zwei). */
+function pwRuns(t){
+  const p=t.split(/([^\p{L}\p{M}]+)/u),out=[{w:p[0],n:pwLen(p[0])}];
+  for(let i=1;i<p.length;i+=2){
+    const l=p[i-1],r=p[i+1];
+    if(l&&r&&/^[@4013!5$7]+$/.test(p[i])&&Math.min(pwLen(l),pwLen(r))<4){const o=out[out.length-1];o.w+=pwSwap(p[i])+r;o.n=Math.max(o.n,pwLen(r))}
+    else out.push({w:r,n:pwLen(r)});
   }
-  return '';
+  return out.filter(o=>o.n>2).map(o=>o.w);
 }
-/* 0 zu leicht, 1 schwach, 2 mittel, 3 gut. Das ist nur eine grobe Schätzung und soll eher zu streng sein. */
-function pwLevel(p){
-  if(pwWeak(p))return 0;
-  const t=fold(p).slice(0,200),r=pwStrip([...new Set(t.split(/\s+/))].join(' ')),n=r.t.replace(/\s+/g,' ').trim().length+r.words*2;
-  const kinds=[/[a-z]/,/[A-Z]/,/\d/,/[^A-Za-z0-9\s]/].filter(x=>x.test(p)).length;
-  return n>=20||(n>=14&&kinds>3)?3:n>=13?2:1;
+/* Zufällige Zeichen, z. B. aus einem Passwort-Manager, bestehen nicht aus Wörtern. Hier gilt: lang, gut gemischt und nirgends etwas, das nach einem Wort aussieht. */
+function pwRandom(p,swapped){
+  const c=[...p.replace(/[\s\-_.]+/g,'')],kind=x=>/\p{Lu}/u.test(x)?0:/\p{L}/u.test(x)?1:/\d/.test(x)?2:3;
+  const k=c.map(kind),turns=k.filter((x,i)=>i&&x!==k[i-1]).length;
+  return c.length>=14&&c.length<=200&&new Set(c).size>=10&&new Set(fold(p).replace(/[^a-z]/g,'')).size>5&&[0,1,2].every(x=>k.includes(x))&&turns>=c.length*.45&&
+    Math.max(...swapped.split(/[^\p{L}]+/u).map(pwLen))<=9&&!pwStrip(fold(c.join(''))).hit&&!pwStrip(swapped).hit;
 }
+/* Für Vorschläge. Jedes Mal andere Wörter, damit nicht alle dasselbe Passwort nehmen. */
+const PW_IDEAS=('Tulpe Kran Mondlicht Ziegel Wolke Kompass Geige Saturn Kartoffel Turm Regenschirm Fensterbank Laterne Pinguin Teppich Vulkan Gurke Trommel Anker Pfütze '+
+  'Koffer Distel Brunnen Kaktus Schaukel Bernstein Socke Leiter Walnuss Papagei Gletscher Knopf Segel Hammer Pilz Rakete Muschel Besen Zitrone Igel').split(' ');
+function pwIdea(){
+  const l=[...PW_IDEAS],out=[];
+  while(out.length<4)out.push(l.splice(crypto.getRandomValues(new Uint32Array(1))[0]%l.length,1)[0]);
+  return out.join(' ');
+}
+/* Prüft ein neues Passwort. l: 0 zu leicht, 1 schwach, 2 mittel, 3 gut. Erlaubt ist es erst ab 2, darunter steht in e der Grund.
+   Das ist nur eine grobe Schätzung und soll eher zu streng sein. */
+function pwCheck(p){
+  const res=(l,e)=>({l,e});
+  if(p.length<8)return res(0,'Das ist zu kurz.');
+  const raw=p.normalize('NFC').toLowerCase().slice(0,200),t=fold(raw);
+  if(/^[\d\s.,:/-]+$/.test(t))return res(0,'Nur Zahlen sind zu leicht zu erraten.');
+  if(new Set(t).size<5)return res(0,'Das sind zu viele gleiche Zeichen.');
+  for(let n=1;n<8&&n*2<=t.length;n++)if(t===t.slice(0,n).repeat(Math.ceil(t.length/n)).slice(0,t.length))return res(0,'Das wiederholt sich nur.');
+  const EASY='Das ist zu leicht zu erraten.';
+  for(const x of[t,pwSwap(pwCore(t))]){
+    const r=pwStrip(x);
+    if(r.hit&&r.words<3&&r.t.replace(/[^\p{L}]/gu,'').length<3)return res(0,EASY);
+  }
+  /* Ein Wort mit Anhang, auch mit Leerzeichen, Strichen oder Punkten dazwischen */
+  const core=pwCore(raw.replace(/[\s\-_.]+/g,'')),one=pwSwap(core);
+  if(/^[\p{L}\p{M}]*$/u.test(one)&&pwLen(one)<12)return res(0,'Ein Wort mit Zahlen oder Zeichen ist zu leicht zu erraten.');
+  if(pwKnown(fold(one)))return res(0,EASY);
+  /* Mehrere Wörter: Nur verschiedene ab 3 Buchstaben zählen, und keine bekannten */
+  const words=[...new Set(pwRuns(raw))].filter(w=>!pwKnown(fold(w)));
+  if(words.length>2&&words.reduce((n,w)=>n+pwLen(w),0)>=15){
+    return res(words.filter(w=>pwLen(w)>3).length>3?3:2,'');
+  }
+  /* Ein langer Block mit Ziffern in der Mitte, die nicht nur Buchstaben ersetzen */
+  const runs=[...new Set(pwRuns(core))];
+  if(/^[\p{L}\p{M}\d]+$/u.test(pwCore(raw))&&runs.length>1&&pwLen(pwStrip(runs.map(fold).join(' ')).t)>=12)return res(2,'');
+  if(pwRandom(p.normalize('NFC').slice(0,201),fold(one)))return res(3,'');
+  return res(1,'Das ist noch zu schwach. Sehr bekannte Wörter zählen nicht.');
+}
+/* Rückgabe: ein Fehlertext mit Vorschlag oder '' */
+function pwWeak(p){
+  const e=pwCheck(p).e;
+  return e&&e+' Nimm vier Wörter, die nicht zusammengehören, z. B. „'+pwIdea()+'“. Denk dir am besten eigene aus.';
+}
+const pwLevel=p=>pwCheck(p).l;
 const PW_LEVEL=['Zu leicht zu erraten','Schwach','Mittel','Gut'];
 /* Stärkeanzeige unter dem Feld für ein neues Passwort */
 function pwMeter(inp){
   const m=document.createElement('div');m.className='pwm';
-  m.innerHTML='<div class="pwb" aria-hidden="true"><i></i><i></i><i></i></div><span role="status"></span><small>Tipp: Vier oder mehr Wörter, die nicht zusammengehören. Nimm kein bekanntes Zitat.</small>';
+  m.innerHTML='<div class="pwb" aria-hidden="true"><i></i><i></i><i></i></div><span role="status"></span><small>Tipp: Vier oder mehr Wörter mit Leerzeichen dazwischen, die nicht zusammengehören. Nimm kein bekanntes Zitat.</small>';
   inp.after(m);
   const draw=()=>{
     const l=inp.value?pwLevel(inp.value):-1,t=l<0?'':'Passwort: '+PW_LEVEL[l],e=m.querySelector('span');
@@ -2237,6 +2296,8 @@ function pwMeter(inp){
   /* Die Meldung galt für das vorige Passwort */
   inp.addEventListener('input',()=>{inp.closest('.box').querySelector('.err,#pwe').textContent='';draw()});draw();
 }
+/* Auf kleinen Handys und über der Tastatur stünde die Meldung sonst unter dem Rand */
+function showErr(e,t){e.textContent=t;e.scrollIntoView({block:'nearest'})}
 function askPass(title,text,confirm,err){return new Promise(r=>{
   const d=document.createElement('div');d.className='dlg';
   d.innerHTML=`<div class="box tall" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(text)}</p>
@@ -2249,7 +2310,7 @@ function askPass(title,text,confirm,err){return new Promise(r=>{
   const done=v=>{d.remove();r(v)};
   const ok=()=>{
     const a=p1.value;
-    if(confirm){const w=pwWeak(a);if(w){er.textContent=w;return}if(a!==p2.value){er.textContent='Die beiden Eingaben sind nicht gleich.';return}}
+    if(confirm){const w=pwWeak(a);if(w){showErr(er,w);return}if(a!==p2.value){showErr(er,'Die beiden Eingaben sind nicht gleich.');return}}
     else if(!a){er.textContent='Bitte Passwort eingeben.';return}
     done(a);
   };
@@ -2432,7 +2493,7 @@ function vWin({title,text,fields,yes,extra,check}){return new Promise(r=>{
     let x;try{x=await check(v)}catch(e){x='Das hat nicht geklappt.'}
     busy=false;
     if(!d.isConnected)return;
-    if(typeof x==='string'){y.textContent=yes;er.textContent=x;return}
+    if(typeof x==='string'){y.textContent=yes;showErr(er,x);return}
     done(x);
   };
   d.onclick=e=>{
@@ -2461,7 +2522,7 @@ function codeWin(code){return new Promise(r=>{
   d.querySelector('.yes').focus({preventScroll:true});
 })}
 async function vSetup(){
-  const g=await vWin({title:'„Gesperrt“ einrichten',text:'Was du sperrst, wird auf diesem Gerät verschlüsselt. Denk dir dafür ein Passwort aus, am besten mehrere Wörter. Es gilt in allen Bereichen und wird nirgends gespeichert.',
+  const g=await vWin({title:'„Gesperrt“ einrichten',text:'Was du sperrst, wird auf diesem Gerät verschlüsselt. Denk dir dafür ein Passwort aus, am besten vier Wörter, die nicht zusammengehören. Es gilt in allen Bereichen und wird nirgends gespeichert.',
     fields:[['a','Passwort'],['b','Passwort wiederholen']],yes:'Weiter',
     check:async v=>{
       const e=pwErr(v.a,v.b);if(e)return e;

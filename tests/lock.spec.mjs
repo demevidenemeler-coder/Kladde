@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect, seed, tab, tool, group, TODAY } from './helpers.mjs';
 
 // „Gesperrt“: ausgewählte Einträge werden verschlüsselt. Geprüft wird vor allem, dass danach nichts Lesbares übrig bleibt.
-const PW = 'drei kleine Wörter', PW2 = 'ganz anderes Passwort';
+const PW = 'kleine Wörter tanzen', PW2 = 'ganz anderes Fahrrad';
 const NOTE = { id: 'n1', kind: 'note', title: 'Geheimplan', body: 'Streng vertraulich', html: 'Streng vertraulich', tags: ['tresor'], checklist: [{ id: 'p1', text: 'Goldpunkt', done: false }], due: '2026-09-30' };
 const OPEN = { id: 'n2', kind: 'note', title: 'Einkauf', body: 'Milch', html: 'Milch', tags: [], checklist: [] };
 const KINDS = [NOTE, OPEN,
@@ -143,7 +143,7 @@ test('Falsches Passwort, Abbrechen und zu kurze oder ungleiche Passwörter', asy
   await lock(page, 'n1');
   await field(page, 'a').fill('kurz');
   await yes(page).click();
-  await expect(page.locator('.dlg .err')).toHaveText('Mindestens 8 Zeichen.');
+  await expect(page.locator('.dlg .err')).toContainText('Das ist zu kurz.');
   await field(page, 'a').fill(PW);
   await field(page, 'b').fill(PW2);
   await yes(page).click();
