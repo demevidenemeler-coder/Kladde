@@ -202,3 +202,46 @@ test.describe('Einstellungen in der Sicherung', () => {
     await expect(tab(page, 'Notizen')).toBeVisible();
   });
 });
+
+test.describe('Durchsicht 1.38', () => {
+  const typeDate = (page, sel, v) => page.locator(sel).evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+
+  test('Ein alter Datums-Hinweis verschwindet, wenn die App das Feld selbst setzt', async ({ page }) => {
+    await page.goto('./');
+    await page.locator('#sfb').click();
+    await typeDate(page, '#sff', '20260-01-01');
+    await expect(page.locator('#sff + .dbad')).toBeVisible();
+    await page.locator('.dlg [data-from]').nth(1).click();
+    await expect(page.locator('#sff + .dbad')).toBeHidden();
+    await page.locator('.dlg .no').click();
+
+    await seed(page, [{ id: 'n1', kind: 'note', title: 'Notiz', body: '', html: '', tags: [], checklist: [], due: '2026-10-01' }]);
+    await card(page, 'n1').locator('.ttl').click();
+    await page.locator('#nbar [data-nb="date"]').click();
+    await typeDate(page, '#nd', '20260-01-01');
+    await expect(page.locator('#nd + .dbad')).toBeVisible();
+    await page.locator('#ndx').click();
+    await expect(page.locator('#nd + .dbad')).toBeHidden();
+  });
+
+  test('Farbe für mehrere: Escape schließt nur das Fenster', async ({ page }) => {
+    await seed(page, [{ id: 'n1', kind: 'note', title: 'A', body: '', html: '', tags: [], checklist: [] }]);
+    const b = await card(page, 'n1').boundingBox();
+    await page.mouse.move(b.x + 20, b.y + 20); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+    await page.locator('#selbar [data-sa="col"]').click();
+    await expect(page.locator('.dlg .no')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.dlg')).toHaveCount(0);
+    await expect(page.locator('#selbar')).toBeVisible();
+  });
+
+  test('Sicherung mit „Einstellungen“ als Startbereich: bleibt beim zuletzt benutzten', async ({ page }) => {
+    await page.goto('./');
+    await page.locator('#file').setInputFiles({ name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'kladde', settings: { startTab: 'settings', theme: 'dark' },
+      items: [{ id: 'n9', kind: 'note', title: 'X', body: '', html: '', tags: [], checklist: [], updatedAt: NOW }] })) });
+    await page.locator('.dlg .yes').click();
+    await expect(page.locator('.toast')).toContainText('Einstellungen auch');
+    const s = await page.evaluate(() => JSON.parse(localStorage.getItem('kladde.settings')));
+    expect([s.theme, s.startTab]).toEqual(['dark', 'last']);
+  });
+});
