@@ -112,3 +112,93 @@ test('Offline-Speicher: Eine andere Datei im Browser überschreibt die App nicht
   await page.goto('./');
   await expect(tab(page, 'Notizen')).toBeVisible();
 });
+
+test.describe('Tippfehler im Jahr', () => {
+  // Ein Datumsfeld lässt sich auch mit fünfstelligem Jahr füllen (z. B. 20260). Playwrights fill() nimmt das nicht, darum direkt.
+  const typeDate = (page, sel, v) => page.locator(sel).evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+
+  test('Zähler: Das falsche Jahr wird nicht übernommen, ein richtiges schon', async ({ page }) => {
+    await seed(page, [{ id: 'c1', kind: 'counter', title: 'Urlaub', mode: 'until', date: '2026-10-15' }]);
+    await tab(page, 'Zähler').click();
+    await card(page, 'c1').locator('.ttl').click();
+    await typeDate(page, '#cd', '20261-10-20');
+    await expect(page.locator('#cd + .dbad')).toContainText('Bitte prüf das Jahr');
+    await expect(page.locator('#pv .num b')).toHaveText('15');
+    await typeDate(page, '#cd', '1850-10-20');
+    await expect(page.locator('#cd + .dbad')).toBeVisible();
+    await typeDate(page, '#cd', '2026-10-20');
+    await expect(page.locator('#cd + .dbad')).toBeHidden();
+    await expect(page.locator('#pv .num b')).toHaveText('20');
+    await page.locator('#save').click();
+    await expect.poll(async () => (await stored(page)).c1.date).toBe('2026-10-20');
+  });
+
+  test('Alle Datumsfelder sind geschützt', async ({ page }) => {
+    await seed(page, [{ id: 'k1', kind: 'contract', title: 'Strom', start: '2026-01-01', cancelled: true, endDate: '2026-12-31' },
+      { id: 'd1', kind: 'dream', title: 'Traum', text: 'x', date: '2026-09-29' },
+      { id: 'n1', kind: 'note', title: 'Notiz', body: '', html: '', tags: [], checklist: [], due: '2026-10-01' }]);
+    const bad = async sel => { await typeDate(page, sel, '20260-01-01'); await expect(page.locator(sel + ' + .dbad')).toBeVisible(); };
+    await tab(page, 'Verträge').click();
+    await card(page, 'k1').locator('.ttl').click();
+    await bad('#ks'); await bad('#ke');
+    await page.locator('#save').click();
+    await tab(page, 'Träume').click();
+    await card(page, 'd1').locator('.ttl').click();
+    await bad('#dd');
+    await page.locator('#save').click();
+    await tab(page, 'Notizen').click();
+    await card(page, 'n1').locator('.ttl').click();
+    await page.locator('#nbar [data-nb="date"]').click();
+    await bad('#nd');
+    await page.locator('.dlg .no').click();
+    await page.locator('#save').click();
+    const s = await stored(page);
+    expect([s.k1.start, s.k1.endDate, s.d1.date, s.n1.due]).toEqual(['2026-01-01', '2026-12-31', '2026-09-29', '2026-10-01']);
+    await page.locator('#sfb').click();
+    await bad('#sff'); await bad('#sft');
+  });
+});
+
+test.describe('Einstellungen in der Sicherung', () => {
+  const file = settings => ({ name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'kladde', version: 9, settings,
+    items: [{ id: 'n9', kind: 'note', title: 'Aus der Sicherung', body: '', html: '', tags: [], checklist: [], updatedAt: NOW - DAY }] })) });
+  const S1 = { theme: 'dark', view: 'list', trashDays: 90, sections: { dreams: false }, sorts: { counters: 'manual' },
+    trashDaysX: 1, fontSize: 'riesig', lockIdle: 999, startTab: '<b>', __proto__x: 1 };
+  const current = page => page.evaluate(() => JSON.parse(localStorage.getItem('kladde.settings') || '{}'));
+  async function load(page, settings) {
+    await page.locator('#file').setInputFiles(file(settings));
+    await expect(page.locator('.dlg h3')).toHaveText('Sicherung laden?');
+    await page.locator('.dlg .yes').click();
+  }
+
+  test('Neues Gerät: Sie kommen mit, nur gültige Angaben', async ({ page }) => {
+    await page.goto('./');
+    await load(page, S1);
+    await expect(page.locator('.toast')).toContainText('Einstellungen auch');
+    const s = await current(page);
+    expect([s.theme, s.view, s.trashDays, s.sections.dreams, s.sections.notes, s.sorts.counters]).toEqual(['dark', 'list', 90, false, true, 'manual']);
+    expect([s.fontSize, s.lockIdle, s.startTab, 'trashDaysX' in s]).toEqual(['m', 5, 'last', false]);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(tab(page, 'Träume')).toHaveCount(0);
+  });
+
+  test('Mit Einträgen wird gefragt, „Behalten“ ändert nichts', async ({ page }) => {
+    await seed(page, [{ id: 'n1', kind: 'note', title: 'Schon da', body: '', html: '', tags: [], checklist: [] }]);
+    await load(page, S1);
+    await expect(page.locator('.dlg h3')).toHaveText('Auch die Einstellungen übernehmen?');
+    await page.locator('.dlg .no').click();
+    await expect(page.locator('#main')).toContainText('Aus der Sicherung');
+    expect((await current(page)).theme).not.toBe('dark');
+    await load(page, { theme: 'light' });
+    await page.locator('.dlg .yes').click();
+    await expect.poll(async () => (await current(page)).theme).toBe('light');
+  });
+
+  test('Alle Bereiche aus oder gleiche Einstellungen: keine Frage', async ({ page }) => {
+    await seed(page, [{ id: 'n1', kind: 'note', title: 'Schon da', body: '', html: '', tags: [], checklist: [] }]);
+    await load(page, { sections: { notes: false, counters: false, dreams: false, contracts: false } });
+    await expect(page.locator('.toast')).toContainText('übernommen');
+    await expect(page.locator('.dlg')).toHaveCount(0);
+    await expect(tab(page, 'Notizen')).toBeVisible();
+  });
+});

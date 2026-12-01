@@ -163,6 +163,7 @@ textarea.field.body{min-height:42vh;resize:none;font-family:var(--read);font-siz
 .pwm span{display:block;font-weight:700;min-height:1.4em}
 .pwm small{display:block;color:var(--muted);font-size:13px}
 .hint{font-size:14px;color:var(--muted);margin-top:8px}
+.hint.dbad{color:var(--red)}
 .modes{display:grid;gap:8px}
 .mode{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px}
 .mode .dot{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--line)}
@@ -661,7 +662,7 @@ body.dragging .fchip[data-lock]{display:none}
 
 <script>
 (function(){
-const VERSION='1.36';
+const VERSION='1.37';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -929,6 +930,19 @@ const numOk=v=>(typeof v==='number'||(typeof v==='string'&&v.trim()!==''))&&Math
 function dateOk(v){
   if(typeof v!=='string'||!/^\d{4,6}-\d{2}-\d{2}$/.test(v))return false;
   const p=P(v);return p.m>=1&&p.m<=12&&p.d>=1&&p.d<=dim(p.y,p.m);
+}
+/* Datumsfelder: Ein Tippfehler im Jahr (z. B. 20260 statt 2026) wird nicht übernommen. Das Feld bleibt, wie es ist,
+   damit man beim Tippen weiterschreiben kann, und darunter steht ein Hinweis. Erst ein gültiges Datum gilt. */
+const DATE_MIN='1900-01-01',DATE_MAX='2999-12-31';
+const dateFine=v=>dateOk(v)&&v.length===10&&v>=DATE_MIN&&v<=DATE_MAX;
+function dateField(el,set){
+  const h=document.createElement('div');h.className='hint dbad';h.setAttribute('aria-live','polite');h.hidden=true;el.after(h);
+  el.min=DATE_MIN;el.max=DATE_MAX;
+  el.onchange=()=>{
+    const v=el.value,ok=!v||dateFine(v);
+    h.hidden=ok;h.textContent=ok?'':'Bitte prüf das Jahr. Möglich ist 1900 bis 2999.';
+    if(ok)set(v);
+  };
 }
 function cleanItem(i){
   /* Vorlagen prüft cleanTpl, wenn sie benutzt oder geladen werden */
@@ -1533,8 +1547,8 @@ $('#sfb').onclick=()=>{
   };
   draw();document.body.appendChild(d);
   d.querySelector('#sfo').onchange=e=>{v.folder=e.target.value};
-  d.querySelector('#sff').onchange=e=>{v.from=e.target.value;draw()};
-  d.querySelector('#sft').onchange=e=>{v.to=e.target.value;draw()};
+  dateField(d.querySelector('#sff'),x=>{v.from=x;draw()});
+  dateField(d.querySelector('#sft'),x=>{v.to=x;draw()});
   d.onclick=e=>{
     if(e.target===d||e.target.closest('.no')){d.remove();return}
     const b=e.target.closest('button');if(!b)return;
@@ -2948,6 +2962,40 @@ async function checkBackupDue(){
   if(r)doExport();else{try{localStorage.setItem(LSZ,today())}catch(e){}}
 }
 
+/* Einstellungen aus einer Sicherung: Nur bekannte Angaben mit einem Wert, den es in den Optionen gibt, werden übernommen */
+function cleanSettings(s){
+  const o={};if(!isObj(s))return o;
+  const pick=(k,ok)=>{if(Object.prototype.hasOwnProperty.call(s,k)&&ok(s[k]))o[k]=s[k]};
+  const of=l=>v=>l.includes(v);
+  pick('theme',of(['auto','light','dark']));
+  pick('fontSize',of(FS_ORDER));
+  pick('previewLines',of([2,4,8,'all']));
+  pick('startTab',v=>v==='last'||v==='settings'||!!secById(v));
+  pick('showToday',v=>typeof v==='boolean');
+  pick('backupEncrypt',v=>typeof v==='boolean');
+  pick('trashDays',of([7,30,90]));
+  pick('backupDays',of([0,7,14,30]));
+  pick('backupVia',of(['share','download']));
+  pick('lockIdle',of(IDLE));
+  pick('view',of(['tiles','list']));
+  pick('noteSort',v=>SORTS.some(x=>x[0]===v));
+  if(isObj(s.sections)){
+    const x={};for(const t of SECTIONS)if(typeof s.sections[t.id]==='boolean')x[t.id]=s.sections[t.id];
+    /* Mindestens ein Bereich muss an bleiben */
+    if(SECTIONS.some(t=>x[t.id]!==false))o.sections=x;
+  }
+  if(isObj(s.sorts)){
+    const x={};for(const k of['counters','dreams','contracts'])if(s.sorts[k]==='auto'||s.sorts[k]==='manual')x[k]=s.sorts[k];
+    if(Object.keys(x).length)o.sorts=x;
+  }
+  return o;
+}
+function withSettings(o){
+  const n={...S,...o,sections:{...S.sections,...(o.sections||{})},sorts:{...(isObj(S.sorts)?S.sorts:{}),...(o.sorts||{})}};
+  if(n.startTab!=='last'&&n.startTab!=='settings'&&n.sections[n.startTab]===false)n.startTab='last';
+  return n;
+}
+const canon=o=>JSON.stringify(o,(k,v)=>isObj(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v);
 $('#file').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   let list,j;
@@ -2978,6 +3026,10 @@ $('#file').onchange=async e=>{
   if(!list.length&&!fl.length){toast('Die Datei enthält keine Einträge');return}
   const parts=SECTIONS.map(s=>{const n=list.filter(i=>i.kind===s.kind).length;return n?n+' '+(n===1?s.one:s.many):''}).concat((n=>n?n+' Ordner':'')(list.filter(i=>i.kind==='folder'&&!i.deletedAt).length),(n=>n?n+(n===1?' Vorlage':' Vorlagen'):'')(list.filter(i=>i.kind==='template'&&!i.deletedAt).length),fl.length?fl.length+' gesperrt':'').filter(Boolean).join(', ')||'nur gelöschte Ordner oder Vorlagen';
   if(!await ask('Sicherung laden?',`Gefunden: ${parts}. Sie werden mit deinen jetzigen Einträgen zusammengeführt. Bei doppelten Einträgen gewinnt die neuere Fassung.`,'Laden'))return;
+  /* Einstellungen: Auf einem leeren Gerät kommen sie mit, sonst wird gefragt */
+  const sNext=withSettings(cleanSettings(Array.isArray(j)?null:j.settings));
+  let takeS=false;
+  if(canon(sNext)!==canon(S))takeS=!live().length&&!lockedIds().length||await ask('Auch die Einstellungen übernehmen?','Die Sicherung enthält andere Einstellungen, z. B. Farbmodus, Bereiche oder Sortierung. An deinen Einträgen ändert das nichts.','Übernehmen',false,'Behalten')===true;
   await fresh();
   /* Gesperrtes: Auf einem neuen Gerät kommt es so mit, wie es ist. Sonst wird es entschlüsselt, geprüft und wie alles andere zusammengeführt. */
   const asIs=fl.length&&!items[VID]&&!lockedIds().length&&!fl.some(e=>items[e.id]);
@@ -3017,7 +3069,8 @@ $('#file').onchange=async e=>{
     if(vKey!==key)throw 0;
     vApply(done);
   }catch(e){failed+=lockNow.length}
-  save();render();toast(added+' Einträge'+(addedF?' und '+addedF+' Ordner':'')+' übernommen'+(failed?', '+failed+' gesperrte nicht':''));
+  if(takeS){S=sNext;sessPass=null;saveSettings();applySettings()}
+  save();render();toast(added+' Einträge'+(addedF?' und '+addedF+' Ordner':'')+' übernommen'+(takeS?', Einstellungen auch':'')+(failed?', '+failed+' gesperrte nicht':''));
   if(vKey&&lockNow.length)await vTraces();
 };
 
@@ -3233,13 +3286,13 @@ function openNb(k){
   else if(k==='color'){editWin('Farbe',colorPicker());bindColor()}
   else if(k==='tags'){editWin('Tags',tagBox('tags','Tags','z. B. Arbeit'));bindTags('tags',()=>noteTags(),'#')}
   else if(k==='date'){
-    editWin('Datum',`<input class="field" id="nd" type="date" aria-label="Datum" min="1900-01-01" max="9999-12-31" value="${dueOf(draft)?esc(draft.due):''}">
+    editWin('Datum',`<input class="field" id="nd" type="date" aria-label="Datum" min="1900-01-01" max="2999-12-31" value="${dueOf(draft)?esc(draft.due):''}">
       <button class="addrow" id="ndx" hidden>Datum entfernen</button>
       <div class="hint" id="ndh" hidden>${draftSecret?'Solange die Notiz gesperrt ist, erinnert dich die Kladde nicht an dieses Datum.':'Die Notiz erscheint damit rechtzeitig bei „Heute und die nächsten Tage“.'}</div>
       <div id="calw"></div>`);
     const drawDue=()=>{const on=!!dueOf(draft);$('#ndx').hidden=!on;$('#ndh').hidden=!on||!S.showToday;calBox()};
     const setDue=v=>{if(dueOf({due:v}))draft.due=v;else delete draft.due;drawDue()};
-    $('#nd').onchange=e=>setDue(e.target.value);
+    dateField($('#nd'),setDue);
     $('#ndx').onclick=()=>{$('#nd').value='';setDue('')};
     drawDue();
   }else if(k==='more'){
@@ -3592,7 +3645,7 @@ function counterForm(){
   $('#goalw').querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{$('#cg').value=b.dataset.goal;setGoal(b.dataset.goal)});
   $('#ct').oninput=e=>{draft.title=e.target.value;cpv()};
   $('#cn').oninput=e=>{draft.note=e.target.value;cpv()};
-  $('#cd').onchange=e=>{draft.date=e.target.value||today();cpv()};
+  dateField($('#cd'),x=>{draft.date=x||today();cpv()});
   bindFolder(cpv);bindPin(cpv);bindColor(cpv);bindDel();
   cpv();
 }
@@ -3652,7 +3705,7 @@ function dreamForm(){
   const wc=()=>{const w=wordCount(draft.text||'');$('#dwc').textContent=w?`${w} ${w===1?'Wort':'Wörter'}`:''};
   const grow=()=>{tx.style.height='auto';tx.style.height=Math.max(tx.scrollHeight+2,window.innerHeight*.34)+'px'};
   tx.oninput=()=>{draft.text=tx.value;wc();grow()};
-  $('#dd').onchange=e=>draft.date=e.target.value||today();
+  dateField($('#dd'),x=>{draft.date=x||today()});
   $('#dti').oninput=e=>draft.title=e.target.value;
   $('#efields').querySelectorAll('.moodbtn').forEach(b=>b.onclick=()=>{
     draft.mood=draft.mood===b.dataset.mood?undefined:b.dataset.mood;if(!draft.mood)delete draft.mood;
@@ -3716,7 +3769,7 @@ function contractForm(){
   };
   v('#kc').oninput=e=>{d.cost=parseMoney(e.target.value);kpv()};
   v('#kiv').onchange=e=>{d.interval=e.target.value;kpv()};
-  v('#ks').onchange=e=>{d.start=e.target.value;kpv()};
+  dateField(v('#ks'),x=>{d.start=x;kpv()});
   const touched=()=>{d._touched=true};
   v('#km').onchange=e=>{d.minTerm=+e.target.value;touched();kpv()};
   v('#kn').oninput=e=>{d.noticeN=whole(e.target.value);touched();kpv()};
@@ -3726,7 +3779,7 @@ function contractForm(){
   v('#knr').oninput=e=>d.number=e.target.value;
   v('#kno').oninput=e=>{d.note=e.target.value};
   v('#kcan').onclick=()=>{d.cancelled=!d.cancelled;v('#kcan').setAttribute('aria-checked',d.cancelled);v('#kendw').hidden=!d.cancelled;kpv()};
-  v('#ke').onchange=e=>{d.endDate=e.target.value;kpv()};
+  dateField(v('#ke'),x=>{d.endDate=x;kpv()});
   bindFolder(kpv);bindDel();kpv();
 }
 function syncContractFields(){
