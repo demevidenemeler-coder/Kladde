@@ -163,6 +163,7 @@ textarea.field.body{min-height:42vh;resize:none;font-family:var(--read);font-siz
 .pwm span{display:block;font-weight:700;min-height:1.4em}
 .pwm small{display:block;color:var(--muted);font-size:13px}
 .hint{font-size:14px;color:var(--muted);margin-top:8px}
+.hint.dbad{color:var(--red)}
 .modes{display:grid;gap:8px}
 .mode{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px}
 .mode .dot{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--line)}
@@ -661,7 +662,7 @@ body.dragging .fchip[data-lock]{display:none}
 
 <script>
 (function(){
-const VERSION='1.35';
+const VERSION='1.37';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -930,6 +931,19 @@ function dateOk(v){
   if(typeof v!=='string'||!/^\d{4,6}-\d{2}-\d{2}$/.test(v))return false;
   const p=P(v);return p.m>=1&&p.m<=12&&p.d>=1&&p.d<=dim(p.y,p.m);
 }
+/* Datumsfelder: Ein Tippfehler im Jahr (z. B. 20260 statt 2026) wird nicht übernommen. Das Feld bleibt, wie es ist,
+   damit man beim Tippen weiterschreiben kann, und darunter steht ein Hinweis. Erst ein gültiges Datum gilt. */
+const DATE_MIN='1900-01-01',DATE_MAX='2999-12-31';
+const dateFine=v=>dateOk(v)&&v.length===10&&v>=DATE_MIN&&v<=DATE_MAX;
+function dateField(el,set){
+  const h=document.createElement('div');h.className='hint dbad';h.setAttribute('aria-live','polite');h.hidden=true;el.after(h);
+  el.min=DATE_MIN;el.max=DATE_MAX;
+  el.onchange=()=>{
+    const v=el.value,ok=!v||dateFine(v);
+    h.hidden=ok;h.textContent=ok?'':'Bitte prüf das Jahr. Möglich ist 1900 bis 2999.';
+    if(ok)set(v);
+  };
+}
 function cleanItem(i){
   /* Vorlagen prüft cleanTpl, wenn sie benutzt oder geladen werden */
   if(i.kind==='template')return false;
@@ -1105,10 +1119,12 @@ function toast(t,label,fn){
 function ask(title,text,yes,red,no){return new Promise(r=>{
   const d=document.createElement('div');d.className='dlg';
   d.innerHTML=`<div class="box" role="alertdialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="acts"><button class="no">${esc(no||'Abbrechen')}</button><button class="yes ${red?'red':''}">${esc(yes)}</button></div></div>`;
-  document.body.appendChild(d);d.querySelector('.yes').focus();
+  /* Bei Löschen und Ähnlichem löst ein versehentliches Enter nichts aus */
+  document.body.appendChild(d);d.querySelector(red?'.no':'.yes').focus();
   const done=v=>{d.remove();r(v)};
   d.querySelector('.no').onclick=()=>done(false);d.querySelector('.yes').onclick=()=>done(true);
   d.onclick=e=>{if(e.target===d)done(null)};
+  d.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();done(null)}};
 })}
 const EUR=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const money=n=>EUR.format(+n||0);
@@ -1216,8 +1232,17 @@ const CATS=[
 const catOf=id=>CATS.find(c=>c[0]===id)||CATS[CATS.length-1];
 const IV={month:[1,'pro Monat','Monatlich'],quarter:[3,'pro Quartal','Vierteljährlich'],half:[6,'pro Halbjahr','Halbjährlich'],year:[12,'pro Jahr','Jährlich']};
 const monthly=c=>(+c.cost||0)/((IV[c.interval]||IV.month)[0]);
+/* Monate und Fristen zählen nur ganz. Aus einer Sicherung oder dem Zahlenfeld kann auch „1,5“ oder „-3“ kommen. */
+const whole=v=>Math.max(0,Math.floor(+v||0));
+/* Betrag aus dem Feld: „9,99“ und „1.250,50“, aber auch „9.99“ (Punkt statt Komma, z. B. von manchen Tastaturen). Nur ein Punkt vor genau drei Ziffern trennt Tausender. */
+function parseMoney(t){
+  let s=String(t).replace(/[\s€]/g,'');
+  if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');
+  else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+  const n=parseFloat(s);return isNaN(n)?'':Math.round(n*100)/100;
+}
 function noticeShift(p,c,sign){
-  const n=+c.noticeN||0;if(!n)return p;
+  const n=whole(c.noticeN);if(!n)return p;
   if(c.noticeU==='months')return addMonths(p,sign*n);
   return addDays(p,sign*(c.noticeU==='weeks'?7*n:n));
 }
@@ -1229,12 +1254,12 @@ function contractInfo(c){
     if(d<0)return{state:'ended',label:'Beendet am '+fmt(e),tone:'quiet',active:false,rank:5};
     return{state:'cancelled',label:'Gekündigt – endet '+(d===0?'heute':'am '+fmt(e)),sub:d>0?'noch '+d+' '+T(d):'',tone:'quiet',active:true,rank:4,k:d};
   }
-  const flex=()=>{const earliest=noticeShift(t,c,1);return{state:'flex',label:'Jederzeit kündbar',sub:(+c.noticeN?'Kündigst du heute, endet er frühestens am '+fmt(earliest):'Kündigung wirkt sofort bzw. zum Ende der bezahlten Zeit'),tone:'',active:true,rank:2}};
+  const flex=()=>{const earliest=noticeShift(t,c,1);return{state:'flex',label:'Jederzeit kündbar',sub:(whole(c.noticeN)?'Kündigst du heute, endet er frühestens am '+fmt(earliest):'Kündigung wirkt sofort bzw. zum Ende der bezahlten Zeit'),tone:'',active:true,rank:2}};
   if(!c.start){
-    if((c.renewal||'monthly')==='monthly'&&!+c.minTerm)return flex();
+    if((c.renewal||'monthly')==='monthly'&&!whole(c.minTerm))return flex();
     return{state:'nodate',label:'Vertragsbeginn fehlt – Frist unbekannt',sub:'Trag den Beginn ein, dann rechnet die App die Frist aus',tone:'',active:true,rank:3};
   }
-  const s=P(c.start),M=+c.minTerm||0;
+  const s=P(c.start),M=whole(c.minTerm);
   /* Der Vertrag endet am Tag vor dem gleichen Tag im Zielmonat. Gibt es den dort nicht (z. B. 31. Februar), endet er am letzten Tag des Monats. */
   const endOf=mo=>{const e=addMonths(s,mo);return e.d<s.d?e:addDays(e,-1)};
   const dl=e=>{const d=noticeShift(e,c,-1),dd=diff(t,d);return dd>=0?{state:'term',deadline:d,end:e,dl:dd,label:dd===0?'Heute letzter Tag zum Kündigen!':'Kündigen bis '+fmt(d),sub:(dd>0?'noch '+dd+' '+T(dd)+' – ':'')+'dann endet er am '+fmt(e),tone:dd<=14?'soon':dd<=60?'near':'',active:true,rank:dd<=60?0:1,k:dd}:null};
@@ -1246,7 +1271,7 @@ function contractInfo(c){
   }
   if(M){const r=dl(endOf(M));if(r)return r}
   if(c.renewal==='extend'){
-    const X=Math.max(1,+c.extendM||12);
+    const X=Math.max(1,whole(c.extendM)||12);
     for(let k=1;k<600;k++){const r=dl(endOf(M+k*X));if(r)return r}
   }
   return flex();
@@ -1522,8 +1547,8 @@ $('#sfb').onclick=()=>{
   };
   draw();document.body.appendChild(d);
   d.querySelector('#sfo').onchange=e=>{v.folder=e.target.value};
-  d.querySelector('#sff').onchange=e=>{v.from=e.target.value;draw()};
-  d.querySelector('#sft').onchange=e=>{v.to=e.target.value;draw()};
+  dateField(d.querySelector('#sff'),x=>{v.from=x;draw()});
+  dateField(d.querySelector('#sft'),x=>{v.to=x;draw()});
   d.onclick=e=>{
     if(e.target===d||e.target.closest('.no')){d.remove();return}
     const b=e.target.closest('button');if(!b)return;
@@ -1885,7 +1910,7 @@ function noteCard(n){
   const cl=[...pts.filter(x=>!x.done),...pts.filter(x=>x.done)].sort((a,b)=>found(b)-found(a));
   const done=cl.filter(x=>x.done).length;
   const wc=wordCount(body);
-  return `<div class="item haspin" data-id="${esc(n.id)}"${colorAttr(n.color)}><div class="row"><h3>${n.deletedAt&&n.pinned?PIN:''}${ttl(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short',...(+d>soon()?{year:'numeric'}:{})})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
+  return `<div class="item haspin" data-id="${esc(n.id)}"${colorAttr(n.color)}><div class="row"><h3>${n.deletedAt&&n.pinned?PIN:''}${ttl(noteTitle(n))}</h3><span class="date">${d.toLocaleDateString('de-DE',{day:'numeric',month:'short',...(+d>soon()||d.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})}${wc>=20?`<small>${wc} Wörter</small>`:''}</span></div>
     ${dueLine(n)}
     ${prev?`<p class="preview">${esc(searchPrev(prev))}</p>`:''}
     ${cl.length?`<div class="cl"><div class="prog">${done} von ${cl.length} erledigt</div>${cl.slice(0,5).map(x=>`<span class="cli${x.done?' done':''}"><button class="ck" role="checkbox" aria-checked="${!!x.done}" aria-label="${esc(x.text)}" data-note="${esc(n.id)}" data-check="${esc(x.id)}">${TICK}</button><span class="t">${esc(x.text)}</span></span>`).join('')}${cl.length>5?`<div class="more">+ ${cl.length-5} weitere</div>`:''}</div>`:''}
@@ -2315,7 +2340,7 @@ function askPass(title,text,confirm,err){return new Promise(r=>{
     done(a);
   };
   d.querySelector('.no').onclick=()=>done(null);d.querySelector('.yes').onclick=ok;
-  d.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}else if(e.key==='Escape')done(null)};
+  d.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();ok()}else if(e.key==='Escape'){e.stopPropagation();done(null)}};
   if(confirm)pwMeter(p1);
   p1.focus();
 })}
@@ -2770,7 +2795,9 @@ function icsEventFor(d){
       if(r.k<0)return null;
       return{uid:d.id,date:P(d.date),title,desc:d.note||'',alarms:['-P1DT15H','PT9H'],hint:'Erinnerung am Vortag und am Tag selbst um 9 Uhr.'};
     }
-    return{uid:d.id,date:addDays(P(today()),r.k),title,desc:d.note||'',rrule:'FREQ=YEARLY',alarms:['-P6DT15H','PT9H'],hint:'Jedes Jahr, mit Erinnerung eine Woche vorher und am Tag selbst um 9 Uhr.'};
+    const p=P(d.date);
+    /* Am 29. Februar geboren: in Nicht-Schaltjahren am 28., wie die App es zählt. Ein einfaches FREQ=YEARLY ließe diese Jahre aus oder bliebe für immer beim 28. */
+    return{uid:d.id,date:addDays(P(today()),r.k),title,desc:d.note||'',rrule:p.m===2&&p.d===29?'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1':'FREQ=YEARLY',alarms:['-P6DT15H','PT9H'],hint:'Jedes Jahr, mit Erinnerung eine Woche vorher und am Tag selbst um 9 Uhr.'};
   }
   if(d.kind==='contract'){
     const r=contractInfo(d);
@@ -2935,6 +2962,40 @@ async function checkBackupDue(){
   if(r)doExport();else{try{localStorage.setItem(LSZ,today())}catch(e){}}
 }
 
+/* Einstellungen aus einer Sicherung: Nur bekannte Angaben mit einem Wert, den es in den Optionen gibt, werden übernommen */
+function cleanSettings(s){
+  const o={};if(!isObj(s))return o;
+  const pick=(k,ok)=>{if(Object.prototype.hasOwnProperty.call(s,k)&&ok(s[k]))o[k]=s[k]};
+  const of=l=>v=>l.includes(v);
+  pick('theme',of(['auto','light','dark']));
+  pick('fontSize',of(FS_ORDER));
+  pick('previewLines',of([2,4,8,'all']));
+  pick('startTab',v=>v==='last'||v==='settings'||!!secById(v));
+  pick('showToday',v=>typeof v==='boolean');
+  pick('backupEncrypt',v=>typeof v==='boolean');
+  pick('trashDays',of([7,30,90]));
+  pick('backupDays',of([0,7,14,30]));
+  pick('backupVia',of(['share','download']));
+  pick('lockIdle',of(IDLE));
+  pick('view',of(['tiles','list']));
+  pick('noteSort',v=>SORTS.some(x=>x[0]===v));
+  if(isObj(s.sections)){
+    const x={};for(const t of SECTIONS)if(typeof s.sections[t.id]==='boolean')x[t.id]=s.sections[t.id];
+    /* Mindestens ein Bereich muss an bleiben */
+    if(SECTIONS.some(t=>x[t.id]!==false))o.sections=x;
+  }
+  if(isObj(s.sorts)){
+    const x={};for(const k of['counters','dreams','contracts'])if(s.sorts[k]==='auto'||s.sorts[k]==='manual')x[k]=s.sorts[k];
+    if(Object.keys(x).length)o.sorts=x;
+  }
+  return o;
+}
+function withSettings(o){
+  const n={...S,...o,sections:{...S.sections,...(o.sections||{})},sorts:{...(isObj(S.sorts)?S.sorts:{}),...(o.sorts||{})}};
+  if(n.startTab!=='last'&&n.startTab!=='settings'&&n.sections[n.startTab]===false)n.startTab='last';
+  return n;
+}
+const canon=o=>JSON.stringify(o,(k,v)=>isObj(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v);
 $('#file').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   let list,j;
@@ -2965,6 +3026,10 @@ $('#file').onchange=async e=>{
   if(!list.length&&!fl.length){toast('Die Datei enthält keine Einträge');return}
   const parts=SECTIONS.map(s=>{const n=list.filter(i=>i.kind===s.kind).length;return n?n+' '+(n===1?s.one:s.many):''}).concat((n=>n?n+' Ordner':'')(list.filter(i=>i.kind==='folder'&&!i.deletedAt).length),(n=>n?n+(n===1?' Vorlage':' Vorlagen'):'')(list.filter(i=>i.kind==='template'&&!i.deletedAt).length),fl.length?fl.length+' gesperrt':'').filter(Boolean).join(', ')||'nur gelöschte Ordner oder Vorlagen';
   if(!await ask('Sicherung laden?',`Gefunden: ${parts}. Sie werden mit deinen jetzigen Einträgen zusammengeführt. Bei doppelten Einträgen gewinnt die neuere Fassung.`,'Laden'))return;
+  /* Einstellungen: Auf einem leeren Gerät kommen sie mit, sonst wird gefragt */
+  const sNext=withSettings(cleanSettings(Array.isArray(j)?null:j.settings));
+  let takeS=false;
+  if(canon(sNext)!==canon(S))takeS=!live().length&&!lockedIds().length||await ask('Auch die Einstellungen übernehmen?','Die Sicherung enthält andere Einstellungen, z. B. Farbmodus, Bereiche oder Sortierung. An deinen Einträgen ändert das nichts.','Übernehmen',false,'Behalten')===true;
   await fresh();
   /* Gesperrtes: Auf einem neuen Gerät kommt es so mit, wie es ist. Sonst wird es entschlüsselt, geprüft und wie alles andere zusammengeführt. */
   const asIs=fl.length&&!items[VID]&&!lockedIds().length&&!fl.some(e=>items[e.id]);
@@ -3004,7 +3069,8 @@ $('#file').onchange=async e=>{
     if(vKey!==key)throw 0;
     vApply(done);
   }catch(e){failed+=lockNow.length}
-  save();render();toast(added+' Einträge'+(addedF?' und '+addedF+' Ordner':'')+' übernommen'+(failed?', '+failed+' gesperrte nicht':''));
+  if(takeS){S=sNext;sessPass=null;saveSettings();applySettings()}
+  save();render();toast(added+' Einträge'+(addedF?' und '+addedF+' Ordner':'')+' übernommen'+(takeS?', Einstellungen auch':'')+(failed?', '+failed+' gesperrte nicht':''));
   if(vKey&&lockNow.length)await vTraces();
 };
 
@@ -3220,13 +3286,13 @@ function openNb(k){
   else if(k==='color'){editWin('Farbe',colorPicker());bindColor()}
   else if(k==='tags'){editWin('Tags',tagBox('tags','Tags','z. B. Arbeit'));bindTags('tags',()=>noteTags(),'#')}
   else if(k==='date'){
-    editWin('Datum',`<input class="field" id="nd" type="date" aria-label="Datum" min="1900-01-01" max="9999-12-31" value="${dueOf(draft)?esc(draft.due):''}">
+    editWin('Datum',`<input class="field" id="nd" type="date" aria-label="Datum" min="1900-01-01" max="2999-12-31" value="${dueOf(draft)?esc(draft.due):''}">
       <button class="addrow" id="ndx" hidden>Datum entfernen</button>
       <div class="hint" id="ndh" hidden>${draftSecret?'Solange die Notiz gesperrt ist, erinnert dich die Kladde nicht an dieses Datum.':'Die Notiz erscheint damit rechtzeitig bei „Heute und die nächsten Tage“.'}</div>
       <div id="calw"></div>`);
     const drawDue=()=>{const on=!!dueOf(draft);$('#ndx').hidden=!on;$('#ndh').hidden=!on||!S.showToday;calBox()};
     const setDue=v=>{if(dueOf({due:v}))draft.due=v;else delete draft.due;drawDue()};
-    $('#nd').onchange=e=>setDue(e.target.value);
+    dateField($('#nd'),setDue);
     $('#ndx').onclick=()=>{$('#nd').value='';setDue('')};
     drawDue();
   }else if(k==='more'){
@@ -3546,6 +3612,8 @@ const MODES=[
   ['until','Tage bis zu einem Termin','z. B. Urlaub, Frist, Prüfung','Bis wann?','z. B. Urlaub'],
   ['yearly','Jedes Jahr wiederkehrend','z. B. Geburtstag, Hochzeitstag','Ursprüngliches Datum','z. B. Geburtstag']];
 function counterForm(){
+  /* Ohne gültiges Datum (z. B. aus einer beschädigten Sicherung) rechnet die Karte mit heute. Der Editor tut dasselbe, statt „NaN Tage“ zu zeigen. */
+  if(!dateOk(draft.date))draft.date=today();
   const m=MODES.find(x=>x[0]===draft.mode)||MODES[0];
   $('#efields').innerHTML=`
     <span class="lbl">Was möchtest du zählen?</span>
@@ -3577,7 +3645,7 @@ function counterForm(){
   $('#goalw').querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{$('#cg').value=b.dataset.goal;setGoal(b.dataset.goal)});
   $('#ct').oninput=e=>{draft.title=e.target.value;cpv()};
   $('#cn').oninput=e=>{draft.note=e.target.value;cpv()};
-  $('#cd').onchange=e=>{draft.date=e.target.value||today();cpv()};
+  dateField($('#cd'),x=>{draft.date=x||today();cpv()});
   bindFolder(cpv);bindPin(cpv);bindColor(cpv);bindDel();
   cpv();
 }
@@ -3637,7 +3705,7 @@ function dreamForm(){
   const wc=()=>{const w=wordCount(draft.text||'');$('#dwc').textContent=w?`${w} ${w===1?'Wort':'Wörter'}`:''};
   const grow=()=>{tx.style.height='auto';tx.style.height=Math.max(tx.scrollHeight+2,window.innerHeight*.34)+'px'};
   tx.oninput=()=>{draft.text=tx.value;wc();grow()};
-  $('#dd').onchange=e=>draft.date=e.target.value||today();
+  dateField($('#dd'),x=>{draft.date=x||today()});
   $('#dti').oninput=e=>draft.title=e.target.value;
   $('#efields').querySelectorAll('.moodbtn').forEach(b=>b.onclick=()=>{
     draft.mood=draft.mood===b.dataset.mood?undefined:b.dataset.mood;if(!draft.mood)delete draft.mood;
@@ -3668,7 +3736,7 @@ function contractForm(){
     <label class="lbl" for="ks">Vertragsbeginn</label>
     <input class="field" id="ks" type="date" value="${esc(d.start)}">
     <label class="lbl" for="km">Mindestlaufzeit</label><select class="field" id="km" style="margin-top:0">${opt([[0,'Keine'],[1,'1 Monat'],[3,'3 Monate'],[6,'6 Monate'],[12,'12 Monate'],[24,'24 Monate'],[36,'36 Monate'],[48,'48 Monate'],[60,'60 Monate']],+d.minTerm||0)}</select>
-    <label class="lbl" for="kn">Kündigungsfrist</label><div class="row2"><input class="field" id="kn" type="number" min="0" inputmode="numeric" value="${+d.noticeN||0}"><select class="field" id="ku" style="margin-top:0">${opt([['days','Tage'],['weeks','Wochen'],['months','Monate']],d.noticeU||'months')}</select></div>
+    <label class="lbl" for="kn">Kündigungsfrist</label><div class="row2"><input class="field" id="kn" type="number" min="0" step="1" inputmode="numeric" value="${whole(d.noticeN)}"><select class="field" id="ku" style="margin-top:0">${opt([['days','Tage'],['weeks','Wochen'],['months','Monate']],d.noticeU||'months')}</select></div>
     <span class="lbl">Nach der Mindestlaufzeit</span>
     <div class="modes" role="radiogroup" id="kren">
       <button class="mode" role="radio" data-r="monthly" aria-checked="${(d.renewal||'monthly')==='monthly'}"><span class="dot"></span><span><strong>Jederzeit kündbar</strong><small>Mit der Kündigungsfrist, z. B. Handy, Strom, Fitness</small></span></button>
@@ -3699,24 +3767,24 @@ function contractForm(){
     if(isNew&&c[3]&&!d._touched){Object.assign(d,c[3]);syncContractFields();v('#ktyp').textContent='Typische Werte für '+c[1]+' eingesetzt – bitte prüfen'}
     kpv();
   };
-  v('#kc').oninput=e=>{const n=parseFloat(e.target.value.replace(/\./g,'').replace(',','.'));d.cost=isNaN(n)?'':Math.round(n*100)/100;kpv()};
+  v('#kc').oninput=e=>{d.cost=parseMoney(e.target.value);kpv()};
   v('#kiv').onchange=e=>{d.interval=e.target.value;kpv()};
-  v('#ks').onchange=e=>{d.start=e.target.value;kpv()};
+  dateField(v('#ks'),x=>{d.start=x;kpv()});
   const touched=()=>{d._touched=true};
   v('#km').onchange=e=>{d.minTerm=+e.target.value;touched();kpv()};
-  v('#kn').oninput=e=>{d.noticeN=Math.max(0,+e.target.value||0);touched();kpv()};
+  v('#kn').oninput=e=>{d.noticeN=whole(e.target.value);touched();kpv()};
   v('#ku').onchange=e=>{d.noticeU=e.target.value;touched();kpv()};
   v('#kren').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;d.renewal=b.dataset.r;touched();syncContractFields();kpv()};
   v('#kx').onchange=e=>{d.extendM=+e.target.value;touched();kpv()};
   v('#knr').oninput=e=>d.number=e.target.value;
   v('#kno').oninput=e=>{d.note=e.target.value};
   v('#kcan').onclick=()=>{d.cancelled=!d.cancelled;v('#kcan').setAttribute('aria-checked',d.cancelled);v('#kendw').hidden=!d.cancelled;kpv()};
-  v('#ke').onchange=e=>{d.endDate=e.target.value;kpv()};
+  dateField(v('#ke'),x=>{d.endDate=x;kpv()});
   bindFolder(kpv);bindDel();kpv();
 }
 function syncContractFields(){
   const d=draft;
-  $('#km').value=String(+d.minTerm||0);$('#kn').value=+d.noticeN||0;$('#ku').value=d.noticeU||'months';
+  $('#km').value=String(+d.minTerm||0);$('#kn').value=whole(d.noticeN);$('#ku').value=d.noticeU||'months';
   $('#kx').value=String(+d.extendM||12);
   $('#kren').querySelectorAll('[data-r]').forEach(o=>o.setAttribute('aria-checked',o.dataset.r===(d.renewal||'monthly')));
   $('#kextw').hidden=d.renewal!=='extend';
