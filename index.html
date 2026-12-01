@@ -662,7 +662,7 @@ body.dragging .fchip[data-lock]{display:none}
 
 <script>
 (function(){
-const VERSION='1.37';
+const VERSION='1.38';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -944,6 +944,8 @@ function dateField(el,set){
     if(ok)set(v);
   };
 }
+/* Setzt die App ein Feld selbst (z. B. „7 Tage“ oder „Datum entfernen“), gilt ein alter Hinweis nicht mehr */
+const hideDateHints=root=>root.querySelectorAll('.dbad').forEach(h=>{h.hidden=true;h.textContent=''});
 function cleanItem(i){
   /* Vorlagen prüft cleanTpl, wenn sie benutzt oder geladen werden */
   if(i.kind==='template')return false;
@@ -1536,7 +1538,7 @@ $('#sfb').onclick=()=>{
     d.querySelector('#sfo').innerHTML=[['','Alle'],...fl].map(f=>`<option value="${esc(f[0])}"${f[0]===v.folder?' selected':''}>${esc(f[1])}</option>`).join('');
     d.querySelectorAll('.pick').forEach(b=>b.setAttribute('aria-checked',b.dataset.col===v.color));
     d.querySelectorAll('[data-from]').forEach(b=>b.setAttribute('aria-pressed',!v.to&&b.dataset.from===v.from));
-    d.querySelector('#sff').value=v.from;d.querySelector('#sft').value=v.to;
+    d.querySelector('#sff').value=v.from;d.querySelector('#sft').value=v.to;hideDateHints(d);
   };
   const apply=next=>{
     d.remove();sel=null;sf=next;colorFilter=null;tagFilter=null;
@@ -2970,7 +2972,7 @@ function cleanSettings(s){
   pick('theme',of(['auto','light','dark']));
   pick('fontSize',of(FS_ORDER));
   pick('previewLines',of([2,4,8,'all']));
-  pick('startTab',v=>v==='last'||v==='settings'||!!secById(v));
+  pick('startTab',v=>v==='last'||!!secById(v));
   pick('showToday',v=>typeof v==='boolean');
   pick('backupEncrypt',v=>typeof v==='boolean');
   pick('trashDays',of([7,30,90]));
@@ -2992,7 +2994,7 @@ function cleanSettings(s){
 }
 function withSettings(o){
   const n={...S,...o,sections:{...S.sections,...(o.sections||{})},sorts:{...(isObj(S.sorts)?S.sorts:{}),...(o.sorts||{})}};
-  if(n.startTab!=='last'&&n.startTab!=='settings'&&n.sections[n.startTab]===false)n.startTab='last';
+  if(n.startTab!=='last'&&n.sections[n.startTab]===false)n.startTab='last';
   return n;
 }
 const canon=o=>JSON.stringify(o,(k,v)=>isObj(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v);
@@ -3293,7 +3295,7 @@ function openNb(k){
     const drawDue=()=>{const on=!!dueOf(draft);$('#ndx').hidden=!on;$('#ndh').hidden=!on||!S.showToday;calBox()};
     const setDue=v=>{if(dueOf({due:v}))draft.due=v;else delete draft.due;drawDue()};
     dateField($('#nd'),setDue);
-    $('#ndx').onclick=()=>{$('#nd').value='';setDue('')};
+    $('#ndx').onclick=()=>{$('#nd').value='';hideDateHints($('#nd').parentNode);setDue('')};
     drawDue();
   }else if(k==='more'){
     const close=editWin('Mehr',pinSwitch()+'<div class="row2 nacts"'+(draftSecret?' style="grid-template-columns:1fr"':'')+'><button class="btn secondary" id="ncopy">Kopieren</button>'+(draftSecret?'':'<button class="btn secondary" id="ntpl">Als Vorlage</button>')+'</div>'+delBtn());
@@ -3946,6 +3948,8 @@ function colorSel(){
   document.body.appendChild(d);
   d.querySelector('.pick.none svg').style.opacity=1;
   d.querySelector('.no').onclick=()=>d.remove();
+  d.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();d.remove()}};
+  d.querySelector('.no').focus();
   d.onclick=e=>{
     if(e.target===d){d.remove();return}
     const b=e.target.closest('[data-col]');if(!b)return;

@@ -80,6 +80,8 @@ const oneBad = (kind, values) => values.flatMap((v, i) => FIELDS.map(f => ({ tit
 test.describe('Jedes Feld mit falschem Inhalt, auch Schadcode', () => {
   for (const how of ['Sicherung', 'Speicher']) {
     test('Alle Bereiche und die Suche bleiben benutzbar (' + how + ')', async ({ page }) => {
+      // Über 2000 Karten, zweimal durch alle Bereiche: allein schon gut 24 Sekunden. Bei voller Auslastung reichten 30 nicht.
+      test.slow();
       const bad = AREAS.flatMap(([kind]) => [...allBad(kind), ...oneBad(kind, VALUES)]);
       if (how === 'Sicherung') {
         await seed(page, [REAL]);
