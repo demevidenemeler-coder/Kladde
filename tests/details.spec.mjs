@@ -245,3 +245,22 @@ test.describe('Durchsicht 1.38', () => {
     expect([s.theme, s.startTab]).toEqual(['dark', 'last']);
   });
 });
+
+test.describe('Durchsicht 1.39', () => {
+  test('Jahre, Monate und Tage: keine negativen Tage, Monatsende zählt als ganzer Monat', async ({ page }) => {
+    await seed(page, [{ id: 'c1', kind: 'counter', title: 'Bis März', mode: 'until', date: '2027-03-01' },
+      { id: 'c2', kind: 'counter', title: 'Seit März', mode: 'since', date: '2026-03-31' }]);
+    await tab(page, 'Zähler').click();
+    await expect(card(page, 'c1')).toContainText('5 Monate, 1 Tag');
+    await expect(card(page, 'c1')).not.toContainText('-');
+    await expect(card(page, 'c2')).toContainText('6 Monate');
+    await expect(card(page, 'c2')).not.toContainText('30 Tage');
+  });
+
+  test('Jährlich mit Datum in der Zukunft: Das erste Mal ist das Datum selbst', async ({ page }) => {
+    await seed(page, [{ id: 'c1', kind: 'counter', title: 'Jubiläum', mode: 'yearly', date: '2030-05-01' }]);
+    await tab(page, 'Zähler').click();
+    await expect(card(page, 'c1')).toContainText('Zum ersten Mal am 1. Mai 2030');
+    await expect(card(page, 'c1')).not.toContainText('2027');
+  });
+});

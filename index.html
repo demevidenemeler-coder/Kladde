@@ -662,7 +662,7 @@ body.dragging .fchip[data-lock]{display:none}
 
 <script>
 (function(){
-const VERSION='1.38';
+const VERSION='1.39';
 const LS='kladde.v1', LSB='kladde.lastBackup', LST='kladde.tab', LSS='kladde.settings';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1141,10 +1141,12 @@ function addDays(p,n){const d=new Date(U(p)+n*864e5);return{y:d.getUTCFullYear()
 function addMonths(p,n){let m0=p.m-1+n,y=p.y+Math.floor(m0/12);m0=((m0%12)+12)%12;return{y,m:m0+1,d:Math.min(p.d,dim(y,m0+1))}}
 function fmt(p,y=true){return new Date(U(p)).toLocaleDateString('de-DE',y?{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}:{day:'numeric',month:'long',timeZone:'UTC'})}
 function fmtShort(p){return new Date(U(p)).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'})}
+/* Abstand als Jahre, Monate und Tage. Gezählt wird wie im Kalender: erst ganze Monate ab a (am Monatsende auf den letzten Tag gekürzt),
+   dann die restlichen Tage. So ergibt a plus das Ergebnis immer genau b, und es gibt keine negativen Tage (z. B. vom 31. März bis 2. März). */
 function span(a,b){
-  let y=b.y-a.y,m=b.m-a.m,d=b.d-a.d;
-  if(d<0){m--;const pm=b.m===1?12:b.m-1,py=b.m===1?b.y-1:b.y;d+=dim(py,pm)}
-  if(m<0){y--;m+=12}
+  let n=(b.y-a.y)*12+(b.m-a.m);
+  if(diff(addMonths(a,n),b)<0)n--;
+  const d=diff(addMonths(a,n),b),y=Math.floor(n/12),m=n%12;
   const o=[];if(y)o.push(y+(y===1?' Jahr':' Jahre'));if(m)o.push(m+(m===1?' Monat':' Monate'));if(d)o.push(d+(d===1?' Tag':' Tage'));
   return o.join(', ');
 }
@@ -1208,6 +1210,8 @@ function calc(c){
     if(d===0)return{num:0,unit:'Heute ist es so weit',when:'Heute, '+fmt(p),tone:'soon',k:0};
     return{num:d,unit:T(d)+' noch',when:'Am '+fmt(p),extra:d>=31?span(t,p):'',tone:d<=7?'soon':'',k:d};
   }
+  /* Liegt das Datum noch in der Zukunft, ist es selbst das erste Mal */
+  if(diff(t,p)>0){const d=diff(t,p);return{num:d,unit:T(d)+' noch',when:'Zum ersten Mal am '+fmt(p),extra:'Danach jedes Jahr',tone:d<=7?'soon':'',k:d}}
   let y=t.y,nx={y,m:p.m,d:Math.min(p.d,dim(y,p.m))};
   if(diff(t,nx)<0){y++;nx={y,m:p.m,d:Math.min(p.d,dim(y,p.m))}}
   const d=diff(t,nx),n=nx.y-p.y;

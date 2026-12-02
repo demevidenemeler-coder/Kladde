@@ -34,13 +34,13 @@ npm test
 - `speed.spec.mjs` – Viele Einträge (Karten laden schrittweise, „Alle auswählen“ nimmt alle mit, Suche wartet auf eine Tipp-Pause), nur das Kästchen hakt ab, Tastatur, Vorlesefunktion und lesbare Schrift auf farbigen Karten
 - `guard.spec.mjs` – Lange Links und Wörter (nichts wird breiter als der Bildschirm oder abgeschnitten), Teilen öffnet erst einen Entwurf, Zeitpunkte in der Zukunft verdrängen nichts
 - `password.spec.mjs` – Schwache neue Passwörter ablehnen (ein Wort mit Anhang, zu wenige oder bekannte Wörter), Vorschlag und Stärkeanzeige, alte Passwörter gelten weiter, Sicherungen mit alter und neuer Rundenzahl, „Gesperrt“ schließt sich bei Leerlauf
-- `details.spec.mjs` – Beträge mit Punkt oder Komma, halbe Monate und Zähler ohne Datum aus Sicherungen, 29. Februar in der Kalenderdatei, Jahr auf älteren Karten, Escape und Enter in Fragen, Offline-Speicher wird nicht durch andere Dateien überschrieben, Tippfehler im Jahr in allen Datumsfeldern, Einstellungen aus einer Sicherung (neues Gerät, Nachfrage, nur gültige Werte), alte Datums-Hinweise verschwinden, Escape im Farbfenster der Auswahl
+- `details.spec.mjs` – Beträge mit Punkt oder Komma, halbe Monate und Zähler ohne Datum aus Sicherungen, 29. Februar in der Kalenderdatei, Jahr auf älteren Karten, Escape und Enter in Fragen, Offline-Speicher wird nicht durch andere Dateien überschrieben, Tippfehler im Jahr in allen Datumsfeldern, Einstellungen aus einer Sicherung (neues Gerät, Nachfrage, nur gültige Werte), alte Datums-Hinweise verschwinden, Escape im Farbfenster der Auswahl, Jahre/Monate/Tage am Monatsende, jährliche Zähler mit Datum in der Zukunft
 - `offline.spec.mjs` – App ohne Internet, geänderte Dateien kommen auch ohne neue Versionsnummer an
 - `files.spec.mjs` – Versionsnummern in `index.html` und `sw.js` gleich, Offline-Liste vollständig, Manifest, Netzsperre-Regeln
 
 ## Versionsnummer
 
-Steht an zwei Stellen und muss gleich sein: `const VERSION='1.38'` in `index.html` und `const VERSION = 'kladde-v1.38'` in `sw.js`. Ein Test schlägt fehl, wenn sie auseinanderlaufen.
+Steht an zwei Stellen und muss gleich sein: `const VERSION='1.39'` in `index.html` und `const VERSION = 'kladde-v1.39'` in `sw.js`. Ein Test schlägt fehl, wenn sie auseinanderlaufen.
 
 Vergessenes Hochzählen ist nicht mehr schlimm: Die Seite kommt immer frisch aus dem Netz, Icons, Schriften und Manifest werden im Hintergrund aktualisiert. Hochzählen räumt nur alte Offline-Speicher auf.
 
