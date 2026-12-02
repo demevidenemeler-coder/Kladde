@@ -264,3 +264,18 @@ test.describe('Durchsicht 1.39', () => {
     await expect(card(page, 'c1')).not.toContainText('2027');
   });
 });
+
+test('Ein schließender Editor nimmt keine Eingaben mehr an', async ({ page }) => {
+  await seed(page, [{ id: 'c1', kind: 'counter', title: 'Rauchfrei', mode: 'since', date: '2026-01-01' }]);
+  await tab(page, 'Zähler').click();
+  await card(page, 'c1').locator('.ttl').click();
+  await expect(page.locator('#editor')).toHaveClass(/\bopen\b/);
+  await page.locator('#cg').focus();
+  // Schließen, während das Feld den Fokus hat. Was danach getippt wird, darf nicht mehr im geschlossenen Editor landen.
+  await page.keyboard.press('Escape');
+  await page.keyboard.type('5');
+  await page.keyboard.press('Backspace');
+  await expect(page.locator('#editor')).not.toHaveClass(/\bopen\b/);
+  await page.waitForTimeout(400);
+  expect((await stored(page)).c1.goal).toBeUndefined();
+});
