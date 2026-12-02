@@ -273,6 +273,9 @@ test('Ein schließender Editor nimmt keine Eingaben mehr an', async ({ page }) =
   await page.locator('#cg').focus();
   // Schließen, während das Feld den Fokus hat. Was danach getippt wird, darf nicht mehr im geschlossenen Editor landen.
   await page.keyboard.press('Escape');
+  // Das Feld verliert den Fokus (sonst bliebe auf dem Handy die Tastatur offen) und der Editor ist gesperrt
+  expect(await page.evaluate(() => document.querySelector('#editor').contains(document.activeElement))).toBe(false);
+  expect(await page.evaluate(() => document.querySelector('#editor').inert)).toBe(true);
   await page.keyboard.type('5');
   await page.keyboard.press('Backspace');
   await expect(page.locator('#editor')).not.toHaveClass(/\bopen\b/);

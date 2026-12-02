@@ -648,7 +648,7 @@ body.dragging .fchip[data-lock]{display:none}
 
 <nav aria-label="Bereiche"><div class="in" role="tablist" id="nav" aria-label="Bereiche"></div></nav>
 
-<div class="editor" id="editor" role="dialog" aria-modal="true" aria-labelledby="etitle">
+<div class="editor" id="editor" role="dialog" aria-modal="true" aria-labelledby="etitle" inert>
   <div class="ebar">
     <button class="cancel" id="cancel">Zurück</button>
     <div class="etc"><h2 id="etitle">Neue Notiz</h2><small class="estat" id="estat" aria-live="polite"></small></div>
@@ -3128,14 +3128,16 @@ function openEditor(item,fresh,sec){
   orig=JSON.stringify(draft);
   origItem=fresh?null:JSON.parse(JSON.stringify(item));
   saved=fresh?null:sigOf(draft);savedBody=fresh?null:bodySig(draft);editChanged=false;
-  $('#editor').classList.add('open');
+  $('#editor').inert=false;$('#editor').classList.add('open');
   syncBack();
   $('#efields').scrollTop=0;
   if(fresh&&!shared){const f={note:'#nt',dream:'#dtx',contract:'#kt',counter:null}[draft.kind];if(f)setTimeout(()=>{const el=$(f);el&&el.focus()},300)}
 }
 function shutEditor(){
   clearTimeout(autoT);
-  $('#editor').classList.remove('open');draft=null;draftSecret=false;shared=false;
+  /* Ein Feld im geschlossenen Editor behielte sonst den Fokus. Auf dem Handy bliebe die Tastatur offen und schriebe ins Unsichtbare. */
+  const ed=$('#editor');if(ed.contains(document.activeElement))document.activeElement.blur();
+  ed.classList.remove('open');ed.inert=true;draft=null;draftSecret=false;shared=false;
   syncBack();
 }
 function closeEditor(){shutEditor();render()}
